@@ -99,6 +99,7 @@ No se ejecutaron tests que escriben en BD, ni servidores, ni migraciones.
    - `SELECT * FROM productos WHERE id = ANY(...)` (línea ~113) no usa `FOR UPDATE`; el descuento ocurre en la línea ~188.
    - Dos ventas concurrentes pueden vender el mismo stock.
    - Propuesta: bloquear filas con `SELECT ... FOR UPDATE` (ordenar por `id` para evitar deadlocks) o hacer `UPDATE ... WHERE stock_total >= $n` y validar `rowCount`.
+   - **Resuelto el 2026-11-16:** `routes/ventas.js` usa `FOR UPDATE` y valida el stock acumulado por producto. Ver entrada al final del historial.
 
 2. **`npm test` roto** — `package.json:9`
    - El script hace `echo "Error: no test specified" && exit 1`.
@@ -627,4 +628,37 @@ Copia este bloque al final del archivo y complétalo:
 - Este cambio se envía por Git; en producción debe aplicarse con el botón/scripts de actualizar.
 
 **Siguiente paso:** `git add/commit/push` y luego en producción ejecutar la actualización.
+### 2026-11-16 — DeepSeek V4.1 Flash — Ganancia mensual y carrito sobre + unidad
+
+**Objetivo:** agregar ganancia neta mensual y su porcentaje al Dashboard, y corregir la venta del mismo producto en dos presentaciones (por ejemplo, 1 sobre + 1 unidad) sin que una fila pise a la otra.
+
+**Diagnóstico:**
+- El Dashboard no tenía KPI de ganancia mensual; solo `ganancia_diaria` y `promedio_mensual` (ventas).
+- El carrito usaba `item.id` (id del producto) como identificador de fila. Cambiar tipo, cantidad o quitar afectaba a todas las filas del mismo producto, y `key={item.id}` quedaba duplicada.
+- El backend validaba el stock por línea, no por producto acumulado. Ejemplo real: producto 255 con stock 14; 1 sobre (10) + 5 unidades (5) pasaba línea por línea pero dejaba el stock en -1.
+- Además, la lectura de productos no usaba `FOR UPDATE`.
+
+**Cambios:**
+- `routes/ventas.js`: nueva función pura `calcularConsumoPorProducto` que agrupa las líneas por producto y valida el stock contra la suma; `SELECT ... FOR UPDATE` antes de descontar; el stock se actualiza una sola vez por producto; se valida que la venta traiga al menos un producto.
+- `fronted/src/pages/PuntoDeVenta.js`: cada fila tiene `cartItemId` único; cambiar tipo, cantidad y quitar operan solo sobre esa fila; se evita duplicar la misma presentación del mismo producto; `key` única en tabla y modal.
+- `fronted/src/pages/Dashboard.js`: nueva llamada a `/api/reportes/resumen` con el rango del mes de la fecha consultada; KPIs **Ganancia Neta del Mes** y **% Ganancia Neta del Mes**.
+- `test/ventas-stock-acumulado.test.js`: cubre 1 sobre + 1 unidad, rechazo por suma mayor al stock y venta válida.
+- `AGENTS.md`: documentado que ventas usa `FOR UPDATE` y valida el stock acumulado.
+
+**Comandos ejecutados:**
+- `node --check routes/ventas.js` → OK.
+- `node --test "test/**/*.js"` → 30/30 OK.
+- `npm run build` (frontend) → OK (solo warnings preexistentes de `Reportes.js` y `useProductosLogic.js`).
+- Simulación SQL con rollback: producto 255, 1 sobre + 5 unidades → RECHAZADA; 1 sobre + 1 unidad → PERMITIDA.
+
+**Sin probar:**
+- Clic real en el navegador con sesión admin (no se tenían credenciales).
+- Venta real persistida; solo se validó con transacción y rollback.
+
+**Riesgos / notas:**
+- `/resumen` calcula el mes completo de la fecha seleccionada; si se cambia la fecha, cambia el mes consultado.
+- El KPI mensual es **neto** (descuenta gastos del mes), según lo elegido.
+- El carrito sigue permitiendo una fila por presentación; para 2 sobres + 1 unidad se ajusta la cantidad de la fila de sobres.
+
+**Siguiente paso:** iniciar sesión como admin, abrir el Dashboard y confirmar los dos KPIs; luego probar en el punto de venta una venta de 1 sobre + 1 unidad y verificar que el stock baja 11.
 '

@@ -6,6 +6,24 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Responsive
 import './Dashboard.css';
 import { getCurrentUser, getAuthHeaders } from '../auth';
 
+const getMonthRange = (dateValue) => {
+    const parts = String(dateValue || '').split('-');
+    let year = Number(parts[0]);
+    let month = Number(parts[1]);
+
+    if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) {
+        const now = new Date();
+        year = now.getFullYear();
+        month = now.getMonth() + 1;
+    }
+
+    const lastDay = new Date(year, month, 0).getDate();
+    return {
+        startDate: `${year}-${String(month).padStart(2, '0')}-01`,
+        endDate: `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`
+    };
+};
+
 const Dashboard = () => {
     const today = new Date();
     const todayValue = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
@@ -21,6 +39,8 @@ const Dashboard = () => {
         porcentajeTransferencia: 0,
         gastosDiarios: 0,
         gananciaNetaDiaria: 0,
+        gananciaMensual: 0,
+        porcentajeGananciaMensual: 0,
         ventasSemana: []
     });
     const [loading, setLoading] = useState(true);
@@ -37,18 +57,24 @@ const Dashboard = () => {
                 fecha: selectedDate,
                 ...(selectedPaymentMethod ? { metodo_pago: selectedPaymentMethod } : {})
             };
+            const { startDate: mesInicio, endDate: mesFin } = getMonthRange(selectedDate);
 
-            const [ventasRes, gananciaRes, semanaRes, promedioRes] = await Promise.allSettled([
+            const [ventasRes, gananciaRes, semanaRes, promedioRes, resumenRes] = await Promise.allSettled([
                 axios.get(`${API_BASE}/api/reportes/ventas_diarias`, { params, headers }),
                 axios.get(`${API_BASE}/api/reportes/ganancia_diaria`, { headers }),
                 axios.get(`${API_BASE}/api/reportes/ventas_semana`, { headers }),
-                axios.get(`${API_BASE}/api/reportes/promedio_mensual`, { headers })
+                axios.get(`${API_BASE}/api/reportes/promedio_mensual`, { headers }),
+                axios.get(`${API_BASE}/api/reportes/resumen`, {
+                    params: { startDate: mesInicio, endDate: mesFin },
+                    headers
+                })
             ]);
 
             const ventasData = ventasRes.status === 'fulfilled' ? (ventasRes.value.data || {}) : {};
             const gananciaData = gananciaRes.status === 'fulfilled' ? (gananciaRes.value.data || {}) : {};
             const semanaData = semanaRes.status === 'fulfilled' ? (semanaRes.value.data || []) : [];
             const promedioData = promedioRes.status === 'fulfilled' ? (promedioRes.value.data || {}) : {};
+            const resumenData = resumenRes.status === 'fulfilled' ? (resumenRes.value.data || {}) : {};
 
             setDashboardData((prev) => ({
                 ...prev,
@@ -61,13 +87,15 @@ const Dashboard = () => {
                 promedioDiaConVenta: parseFloat(promedioData.promedio_dia_con_venta) || 0,
                 gastosDiarios: parseFloat(gananciaData.gastos_diarios) || 0,
                 gananciaNetaDiaria: parseFloat(gananciaData.ganancia_neta_diaria) || 0,
+                gananciaMensual: parseFloat(resumenData.gananciaNeta) || 0,
+                porcentajeGananciaMensual: parseFloat(resumenData.porcentajeGananciaNeta) || 0,
                 ventasSemana: Array.isArray(semanaData) ? semanaData : []
             }));
 
-            const failed = [ventasRes, gananciaRes, semanaRes, promedioRes].filter((r) => r.status === 'rejected');
+            const failed = [ventasRes, gananciaRes, semanaRes, promedioRes, resumenRes].filter((r) => r.status === 'rejected');
             if (failed.length > 0) {
                 console.error('Errores al cargar datos del dashboard:', failed.map((r) => r.reason?.message || r.reason));
-                if (failed.length === 4) {
+                if (failed.length === 5) {
                     setError('Error al cargar datos del dashboard. Por favor, intente de nuevo.');
                 }
             }
@@ -144,6 +172,14 @@ const Dashboard = () => {
                 <div className="kpi-card">
                     <h2>Ganancia Neta del Día</h2>
                     <p style={{color: '#28a745'}}>${dashboardData.gananciaNetaDiaria}</p>
+                </div>
+                <div className="kpi-card">
+                    <h2>Ganancia Neta del Mes</h2>
+                    <p style={{color: '#28a745'}}>${dashboardData.gananciaMensual}</p>
+                </div>
+                <div className="kpi-card">
+                    <h2>% Ganancia Neta del Mes</h2>
+                    <p style={{color: '#28a745'}}>{dashboardData.porcentajeGananciaMensual}%</p>
                 </div>
             </div>
 

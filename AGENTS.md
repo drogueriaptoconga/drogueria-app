@@ -254,7 +254,7 @@ try {
 }
 ```
 
-- Usa `FOR UPDATE` cuando leas stock y vayas a descontarlo (entradas y traslados lo hacen; ventas **aún no** — ver HANDOFF).
+- Usa `FOR UPDATE` cuando leas stock y vayas a descontarlo (entradas, traslados y ventas lo hacen).
 - No mezcles `db.query` y `client.query` dentro de la misma transacción.
 
 ### Dinero
@@ -272,6 +272,8 @@ try {
 ### Ventas
 
 - `calcularDetalleVenta(producto, item)` define precio y unidades a descontar por `tipo_venta`.
+- `calcularConsumoPorProducto(productos_db, productos)` agrupa las líneas por producto y valida el stock contra la suma de todas sus presentaciones (por ejemplo, 1 sobre + 1 unidad).
+- El handler de ventas bloquea las filas con `SELECT ... FOR UPDATE` y descuenta el stock una sola vez por producto.
 - Productos con `venta_exclusiva_sobre/caja` solo se venden en esa presentación.
 - `Solo Sobre` / `Solo Caja` descuentan y reponen **1 unidad de stock por presentación** (el stock se maneja en sobres/cajas).
 - `validarDesglosePago` exige que efectivo + transferencia coincidan al centavo con el total.

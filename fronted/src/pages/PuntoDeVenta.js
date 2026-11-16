@@ -26,6 +26,12 @@ const PuntoDeVenta = () => {
     const searchResultsRef = useRef(null);
     const submitLockRef = useRef(false);
     const cartRef = useRef([]);
+    const cartItemIdRef = useRef(0);
+
+    const nextCartItemId = () => {
+        cartItemIdRef.current += 1;
+        return `cart-${cartItemIdRef.current}`;
+    };
 
     const showMessage = (text, type = 'success') => {
         setMessage({ text, type });
@@ -85,7 +91,12 @@ const PuntoDeVenta = () => {
         }
 
         const defaultTipoVenta = remainingOptions[0];
-        const newItem = { ...product, cantidad_vendida: 1, tipo_venta: defaultTipoVenta };
+        const newItem = {
+            ...product,
+            cartItemId: nextCartItemId(),
+            cantidad_vendida: 1,
+            tipo_venta: defaultTipoVenta
+        };
         const updatedCart = [...currentCart, newItem];
 
         cartRef.current = updatedCart;
@@ -100,24 +111,44 @@ const PuntoDeVenta = () => {
         }
     };
 
-    const handleQuantityChange = useCallback((id, change) => {
-        const updatedCart = cart.map(item =>
-            item.id === id ? { ...item, cantidad_vendida: Math.max(1, item.cantidad_vendida + change) } : item
+    const handleQuantityChange = useCallback((cartItemId, change) => {
+        const updatedCart = cartRef.current.map(item =>
+            item.cartItemId === cartItemId
+                ? { ...item, cantidad_vendida: Math.max(1, item.cantidad_vendida + change) }
+                : item
         );
         cartRef.current = updatedCart;
         setCart(updatedCart);
-    }, [cart]);
+    }, []);
 
-    const handleRemoveFromCart = (id) => {
-        const updatedCart = cart.filter(item => item.id !== id);
+    const handleRemoveFromCart = (cartItemId) => {
+        const updatedCart = cartRef.current.filter(item => item.cartItemId !== cartItemId);
         cartRef.current = updatedCart;
         setCart(updatedCart);
+        setActiveCartItemIndex(null);
         showMessage('Producto eliminado del carrito.');
     };
 
-    const handleTipoVentaChange = (id, tipo) => {
-        const updatedCart = cart.map(item =>
-            item.id === id ? { ...item, tipo_venta: tipo } : item
+    const handleTipoVentaChange = (cartItemId, tipo) => {
+        const currentCart = cartRef.current;
+        const targetItem = currentCart.find(item => item.cartItemId === cartItemId);
+        if (!targetItem) {
+            return;
+        }
+
+        const duplicate = currentCart.some(item =>
+            item.cartItemId !== cartItemId &&
+            item.id === targetItem.id &&
+            item.tipo_venta === tipo
+        );
+
+        if (duplicate) {
+            showMessage('Ese producto ya está en el carrito con esa presentación.', 'error');
+            return;
+        }
+
+        const updatedCart = currentCart.map(item =>
+            item.cartItemId === cartItemId ? { ...item, tipo_venta: tipo } : item
         );
         cartRef.current = updatedCart;
         setCart(updatedCart);
@@ -337,7 +368,10 @@ const PuntoDeVenta = () => {
                     setActiveCartItemIndex(newIndex);
                     
                     if (activeCartItemIndex !== null) {
-                        handleQuantityChange(cart[activeCartItemIndex].id, direction);
+                        const activeItem = cart[activeCartItemIndex];
+                        if (activeItem) {
+                            handleQuantityChange(activeItem.cartItemId, direction);
+                        }
                     }
                 }
             }
@@ -461,7 +495,7 @@ const PuntoDeVenta = () => {
                                         
                                         return (
                                             <tr 
-                                                key={item.id} 
+                                                key={item.cartItemId || item.id}
                                                 className={index === activeCartItemIndex ? 'selected-row' : ''}
                                                 onClick={() => setActiveCartItemIndex(index)}
                                             >
@@ -469,11 +503,11 @@ const PuntoDeVenta = () => {
                                                 <td>
                                                     <select
                                                         value={item.tipo_venta}
-                                                        onChange={(e) => handleTipoVentaChange(item.id, e.target.value)}
+                                                        onChange={(e) => handleTipoVentaChange(item.cartItemId, e.target.value)}
                                                     >
                                                         {availableOptions
                                                             .filter(opt => 
-                                                                !cart.some(c => c.id === item.id && c.tipo_venta === opt && c !== item)
+                                                                !cart.some(c => c.cartItemId !== item.cartItemId && c.id === item.id && c.tipo_venta === opt)
                                                             )
                                                             .map(option => (
                                                                 <option key={option} value={option}>{option}</option>
@@ -482,9 +516,9 @@ const PuntoDeVenta = () => {
                                                 </td>
                                                 <td>
                                                     <div className="quantity-controls">
-                                                        <button onClick={() => handleQuantityChange(item.id, -1)}>-</button>
+                                                        <button onClick={() => handleQuantityChange(item.cartItemId, -1)}>-</button>
                                                         <span>{item.cantidad_vendida}</span>
-                                                        <button onClick={() => handleQuantityChange(item.id, 1)}>+</button>
+                                                        <button onClick={() => handleQuantityChange(item.cartItemId, 1)}>+</button>
                                                     </div>
                                                 </td>
                                                 <td>
@@ -504,7 +538,7 @@ const PuntoDeVenta = () => {
                                                     }
                                                 </td>
                                                 <td>
-                                                    <button onClick={() => handleRemoveFromCart(item.id)}>Quitar</button>
+                                                    <button onClick={() => handleRemoveFromCart(item.cartItemId)}>Quitar</button>
                                                 </td>
                                             </tr>
                                         );
@@ -644,7 +678,7 @@ const PuntoDeVenta = () => {
                             <p><strong>Productos:</strong></p>
                             <ul>
                                 {cart.map(item => (
-                                    <li key={item.id}>
+                                    <li key={item.cartItemId || item.id}>
                                         {item.nombre} - {item.cantidad_vendida} {item.tipo_venta.toLowerCase()}
                                     </li>
                                 ))}

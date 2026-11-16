@@ -92,10 +92,57 @@ function validarDesglosePago(metodoPago, montoTotal, montoEfectivo, montoTransfe
     }
 }
 
+function calcularConsumoPorProducto(productos_db, productos) {
+    let montoTotal = 0;
+    const consumoPorProducto = new Map();
+    const itemsCalculados = [];
+
+    for (const item of productos) {
+        const productoId = Number(item.producto_id);
+        const producto = productos_db.find(p => p.id === productoId);
+        if (!producto) {
+            throw new Error(`Producto con ID ${item.producto_id} no encontrado.`);
+        }
+
+        const { precioVentaPorItem, unidadesADescontar } = calcularDetalleVenta(producto, item);
+        montoTotal += precioVentaPorItem * Number(item.cantidad_vendida || 0);
+
+        const acumulado = consumoPorProducto.get(productoId) || { producto, unidades: 0 };
+        acumulado.unidades += unidadesADescontar;
+        consumoPorProducto.set(productoId, acumulado);
+
+        itemsCalculados.push({
+            item,
+            productoId,
+            precioVentaPorItem,
+            unidadesADescontar,
+        });
+    }
+
+    // Validar el stock contra la suma de todas las líneas del mismo producto.
+    // Ejemplo: 1 sobre (10 unidades) + 1 unidad consumen 11, no 10.
+    for (const { producto, unidades } of consumoPorProducto.values()) {
+        const stockDisponible = Number(producto.stock_total) || 0;
+        if (stockDisponible < unidades) {
+            throw new Error(`Stock insuficiente para el producto: ${producto.nombre}. Se requieren ${unidades} unidades y hay ${stockDisponible} disponibles.`);
+        }
+    }
+
+    return {
+        montoTotal,
+        consumoPorProducto,
+        itemsCalculados,
+    };
+}
+
 // Ruta para crear una nueva venta
 router.post('/', async (req, res) => {
     const { metodo_pago, monto_efectivo, monto_transferencia, productos } = req.body;
     const usuario_id = req.user.id;
+
+    if (!Array.isArray(productos) || productos.length === 0) {
+        return res.status(400).json({ error: 'La venta debe incluir al menos un producto.' });
+    }
 
     // Obtener un cliente de la conexión para la transacción
     const client = await db.pool.connect();
@@ -108,31 +155,26 @@ router.post('/', async (req, res) => {
         await syncVentaSequence(client);
         await syncDetalleVentaSequence(client);
 
-        // 1. Calcular el monto total de la venta
-        const productIds = productos.map(p => p.producto_id);
+        // 1. Calcular el monto total y agrupar el consumo por producto
+        const productIds = [...new Set(productos.map(p => Number(p.producto_id)))];
+        if (productIds.some((id) => !Number.isInteger(id) || id <= 0)) {
+            throw new Error('Uno o más productos tienen un ID inválido.');
+        }
+
+        // Bloquear las filas para que dos ventas simultáneas no vendan el mismo stock.
         const productosResult = await client.query(
-            'SELECT * FROM productos WHERE id = ANY($1::int[])',
+            'SELECT * FROM productos WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE',
             [productIds]
         );
         const productos_db = productosResult.rows;
-        
-        let monto_total = 0;
-        for (const item of productos) {
-            const producto = productos_db.find(p => p.id === item.producto_id);
-            if (!producto) {
-                throw new Error(`Producto con ID ${item.producto_id} no encontrado.`);
-            }
 
-            const { precioVentaPorItem, unidadesADescontar } = calcularDetalleVenta(producto, item);
-            monto_total += precioVentaPorItem * Number(item.cantidad_vendida || 0);
-            
-            // Verificar stock suficiente
-            const stockDisponible = Number(producto.stock_total) || 0;
-            if (stockDisponible < unidadesADescontar) {
-                throw new Error(`Stock insuficiente para el producto: ${producto.nombre}. Se requieren ${unidadesADescontar} unidades y hay ${stockDisponible} disponibles.`);
-            }
-        }
-        monto_total = Math.round(monto_total);
+        const {
+            montoTotal: montoTotalCalculado,
+            consumoPorProducto,
+            itemsCalculados
+        } = calcularConsumoPorProducto(productos_db, productos);
+
+        const monto_total = Math.round(montoTotalCalculado);
 
         validarDesglosePago(metodo_pago, monto_total, monto_efectivo, monto_transferencia);
         
@@ -160,17 +202,15 @@ router.post('/', async (req, res) => {
         }
         const ventaId = ventaResult.rows[0].id;
 
-        // 3. Insertar cada producto vendido en `detalle_venta` y actualizar el stock
-        for (const item of productos) {
-            const producto = productos_db.find(p => p.id === item.producto_id);
-
-            const { precioVentaPorItem, unidadesADescontar } = calcularDetalleVenta(producto, item);
+        // 3. Insertar cada línea en `detalle_venta` y actualizar el stock una vez por producto
+        for (const { item, productoId, precioVentaPorItem } of itemsCalculados) {
+            const cantidadVendida = Number(item.cantidad_vendida);
 
             try {
                 await client.query(
                     `INSERT INTO detalle_venta (venta_id, producto_id, cantidad_vendida, precio_venta, tipo_venta) 
                      VALUES ($1, $2, $3, $4, $5)`,
-                    [ventaId, item.producto_id, item.cantidad_vendida, precioVentaPorItem, item.tipo_venta]
+                    [ventaId, productoId, cantidadVendida, precioVentaPorItem, item.tipo_venta]
                 );
             } catch (error) {
                 if (error?.code === '23505' && /detalle_venta_pkey/i.test(error.message || '')) {
@@ -178,16 +218,18 @@ router.post('/', async (req, res) => {
                     await client.query(
                         `INSERT INTO detalle_venta (venta_id, producto_id, cantidad_vendida, precio_venta, tipo_venta) 
                          VALUES ($1, $2, $3, $4, $5)`,
-                        [ventaId, item.producto_id, item.cantidad_vendida, precioVentaPorItem, item.tipo_venta]
+                        [ventaId, productoId, cantidadVendida, precioVentaPorItem, item.tipo_venta]
                     );
                 } else {
                     throw error;
                 }
             }
+        }
 
+        for (const { producto, unidades } of consumoPorProducto.values()) {
             await client.query(
                 `UPDATE productos SET stock_total = stock_total - $1 WHERE id = $2`,
-                [unidadesADescontar, item.producto_id]
+                [unidades, producto.id]
             );
         }
 
@@ -298,3 +340,4 @@ router.put('/:id/anular', requireAdmin, async (req, res) => {
 module.exports = router;
 module.exports.validarDesglosePago = validarDesglosePago;
 module.exports.calcularDetalleVenta = calcularDetalleVenta;
+module.exports.calcularConsumoPorProducto = calcularConsumoPorProducto;
