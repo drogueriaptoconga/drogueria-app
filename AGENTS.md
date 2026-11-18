@@ -289,6 +289,7 @@ Se reutiliza `entradas_stock`:
 - `observaciones` = `TRASLADO|Origen:<x>|Destino:<y>|Observación:<texto>`.
 - `proveedor` = `NULL`, `costo_unidad_entrada` = costo actual.
 - Se identifican con `observaciones ILIKE 'TRASLADO%'` y se excluyen de entradas/reportes de compra.
+- Registrar y consultar está disponible para `admin` y `vendedor`; anular es solo `admin`. Al vendedor se le ocultan `costo_unidad`, `valor_traslado` y `total_valor_trasladado`.
 
 ### Secuencias
 
@@ -311,13 +312,12 @@ Mantén ese patrón si agregas inserts con ID explícito.
 - Formularios: componentes controlados; el foco inicial lo maneja `RouteFocus` (no agregues `autoFocus` salvo en Login).
 - Estilos: un CSS por página/componente (no hay framework de UI real; Tailwind está declarado pero sin uso).
 - Recharts se usa en el Dashboard.
+- La URL del backend se centraliza en `fronted/src/api.js` (`API_BASE`, configurable con `REACT_APP_API_URL`). No escribas URLs absolutas en las páginas.
 - `ProductoForm.js` y `ProductoLista.js` son código muerto: la vista activa usa `useProductosLogic` + `ProductForm` + `ProductTable`.
 
 ### Deuda conocida del frontend
 
-- URLs `http://localhost:3001/...` hardcodeadas en ~20 lugares; no existe `REACT_APP_API_URL`.
 - Restos de headers `x-user-*` en `HistorialDeVentas.js` (inofensivos, pero conviene limpiar).
-- El navbar muestra "Entradas de Stock" a vendedores, pero la ruta los devuelve al punto de venta.
 
 ---
 
@@ -339,7 +339,7 @@ npm test -- --watchAll=false
 
 Estado actual:
 
-- `npm test` de la raíz **no está configurado** (`package.json` hace `exit 1`). Usa `node --test test` o corrige el script.
+- `npm test` de la raíz **no está configurado** (`package.json` hace `exit 1`). Usa `node --test "test/*.test.js"` o corrige el script.
 - Varios tests importan routers que a su vez importan `db.js`; por eso requieren un `.env` con conexión válida aunque no escriban en BD.
 - Tests puros (sin BD): `passwords`, `productosConflict`, `roles`.
 - Antes de cerrar un cambio, ejecuta al menos `node --check` sobre los archivos tocados y los tests relacionados.

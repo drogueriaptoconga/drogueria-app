@@ -697,6 +697,8 @@ Copia este bloque al final del archivo y complétalo:
 - `test/traslados.test.js`: casos de `sanitizeTraslado` (admin conserva costos, vendedor no).
 - `AGENTS.md`: roles, tabla de API, rutas del frontend y comando de tests actualizados (`node --test "test/*.test.js"` en Node 24).
 
+**Ajuste posterior:** se corrigió la deuda del frontend en `AGENTS.md` (ya no hay URLs hardcodeadas: `fronted/src/api.js` usa `REACT_APP_API_URL`; el navbar ya no muestra Entradas de Stock al vendedor) y se documentó que traslados es admin + vendedor con costos ocultos.
+
 **Comandos ejecutados:**
 - `node --check routes/traslados.js` → OK.
 - `node --test "test/*.test.js"` → 32/32 OK.
