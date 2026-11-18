@@ -120,7 +120,7 @@ drogueria-app/
 ### Roles
 
 - `admin`: acceso total.
-- `vendedor`: productos (lectura), punto de venta, cambio de contraseña.
+- `vendedor`: productos (lectura), punto de venta, traslados (registrar y consultar, sin costos) y cambio de contraseña.
 - El alias `denyIfAsesor` equivale hoy a `requireAdmin` (compatibilidad histórica). No asumas un rol `asesor`; ya no existe.
 
 ### Regla de oro
@@ -163,7 +163,9 @@ Todas las rutas cuelgan de `/api`. Excepto `POST /api/auth/login` y `GET /api/te
 | reportes | `/reportes/*` | GET | admin |
 | reportes | `/reportes/ventas_por_vendedor` | GET | admin |
 | gastos | `/gastos/*` | GET/POST/PUT/DELETE | admin |
-| traslados | `/traslados/*` | GET/POST/PATCH | admin |
+| traslados | `/traslados` | GET/POST | admin y vendedor |
+| traslados | `/traslados/estadisticas` | GET | admin y vendedor |
+| traslados | `/traslados/:id/anular` | PATCH | admin |
 | backup | `/backup` | GET | admin |
 | supabase | `/supabase/sync` | POST | admin |
 
@@ -303,7 +305,7 @@ Mantén ese patrón si agregas inserts con ID explícito.
 ## 8. Frontend
 
 - Carpeta: `fronted/` (sic).
-- Rutas protegidas en `App.js`: `AdminRoute` redirige a `/punto-de-venta` si el rol no es `admin`.
+- Rutas protegidas en `App.js`: `AdminRoute` redirige a `/punto-de-venta` si el rol no es `admin`. La excepción es `/traslados`, abierto a admin y vendedor.
 - Sesión: `getAuthToken`, `getCurrentUser`, `getAuthHeaders`, `saveAuthSession`, `clearAuthSession`.
 - Interceptor global de axios en `fronted/src/auth.js`.
 - Formularios: componentes controlados; el foco inicial lo maneja `RouteFocus` (no agregues `autoFocus` salvo en Login).
@@ -325,7 +327,7 @@ No hay framework externo: se usa `node:test` + `node:assert/strict`.
 
 ```bash
 # Suite completa (raíz)
-node --test test
+node --test "test/*.test.js"
 
 # Un archivo
 node --test test/ventas-payment.test.js

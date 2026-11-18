@@ -661,4 +661,54 @@ Copia este bloque al final del archivo y complétalo:
 - El carrito sigue permitiendo una fila por presentación; para 2 sobres + 1 unidad se ajusta la cantidad de la fila de sobres.
 
 **Siguiente paso:** iniciar sesión como admin, abrir el Dashboard y confirmar los dos KPIs; luego probar en el punto de venta una venta de 1 sobre + 1 unidad y verificar que el stock baja 11.
-'
+
+---
+### 2026-11-18 — DeepSeek V4.1 Flash — KPI "Venta Total del Mes" en el Dashboard
+
+**Objetivo:** mostrar en el Dashboard la venta total del mes consultado.
+
+**Diagnóstico:** el Dashboard no tenía ese KPI; solo mostraba ventas del día, ganancia neta del mes y promedios.
+
+**Cambios:**
+- `fronted/src/pages/Dashboard.js`: nuevo KPI **Venta Total del Mes** que toma `totalIngresos` de `/api/reportes/resumen` (ya se consultaba para la ganancia neta). Respeta el mes de la fecha seleccionada en el Dashboard.
+
+**Comandos ejecutados:**
+- `npm run build` (frontend) → OK (solo warnings preexistentes).
+
+**Sin probar:**
+- Verificación visual con sesión admin (no se tenían credenciales en la sesión).
+
+**Riesgos / notas:**
+- No se tocó backend ni base de datos; se reutiliza un endpoint existente.
+- Si se cambia la fecha del Dashboard, el KPI cambia de mes.
+
+**Siguiente paso:** entrar como admin y confirmar que el KPI coincide con la suma de ventas del mes.
+
+---
+### 2026-11-18 — DeepSeek V4.1 Flash — Acceso del vendedor al módulo de Traslados
+
+**Objetivo:** permitir que el rol `vendedor` registre y consulte traslados entre puntos, sin exponerle costos ni permitirle anular movimientos.
+
+**Cambios:**
+- `routes/traslados.js`: `POST /`, `GET /` y `GET /estadisticas` pasan de `denyIfAsesor` (solo admin) a `requireSellerOrAdmin`; `PATCH /:id/anular` sigue con `requireAdmin`. Nueva función `sanitizeTraslado` que, igual que `sanitizeProduct` en `routes/productos.js`, quita `costo_unidad` y `valor_traslado` cuando el rol no es `admin`; en `/estadisticas` el campo `total_valor_trasladado` solo se devuelve al admin.
+- `fronted/src/pages/Traslados.js`: la búsqueda de productos ahora usa `/api/productos?search=` (endpoint ya habilitado para vendedores y que oculta costos) en lugar de `/api/entradas/buscar` (solo admin); se ocultan costos, valor del traslado, columna Valor y tarjeta "Valor Trasladado" para el vendedor; se elimina el bloque muerto del rol `asesor`.
+- `fronted/src/App.js`: `/traslados` deja de estar dentro de `AdminRoute`.
+- `fronted/src/components/Navbar.js`: el enlace **Traslados** se muestra a admin y vendedor.
+- `test/traslados.test.js`: casos de `sanitizeTraslado` (admin conserva costos, vendedor no).
+- `AGENTS.md`: roles, tabla de API, rutas del frontend y comando de tests actualizados (`node --test "test/*.test.js"` en Node 24).
+
+**Comandos ejecutados:**
+- `node --check routes/traslados.js` → OK.
+- `node --test "test/*.test.js"` → 32/32 OK.
+- `npm run build` (frontend) → OK (solo warnings preexistentes).
+
+**Sin probar:**
+- Flujo completo en navegador con un usuario `vendedor` real (no se tenían credenciales).
+- Traslado real persistido con rol vendedor.
+
+**Riesgos / notas:**
+- El vendedor ve stock y datos del movimiento, pero no costos ni valor trasladado.
+- La anulación sigue siendo exclusiva del admin (revierte stock).
+- Los endpoints de `entradas` siguen siendo solo admin; por eso Traslados cambió a `/api/productos?search=`.
+
+**Siguiente paso:** iniciar sesión con un usuario vendedor, abrir **Traslados**, registrar un movimiento y verificar que el stock baja y que no se muestran costos.
