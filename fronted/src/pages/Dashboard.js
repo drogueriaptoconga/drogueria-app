@@ -34,6 +34,7 @@ const Dashboard = () => {
         ventasEfectivo: 0,
         ventasTransferencia: 0,
         ventasMixto: 0,
+        ventasMes: 0,
         promedioMensual: 0,
         promedioDiaConVenta: 0,
         porcentajeTransferencia: 0,
@@ -83,6 +84,7 @@ const Dashboard = () => {
                 ventasTransferencia: parseFloat(ventasData.ventas_transferencia) || 0,
                 ventasMixto: parseFloat(ventasData.ventas_mixto) || 0,
                 porcentajeTransferencia: parseFloat(ventasData.porcentaje_transferencia) || 0,
+                ventasMes: parseFloat(resumenData.totalIngresos) || 0,
                 promedioMensual: parseFloat(promedioData.promedio_mensual) || 0,
                 promedioDiaConVenta: parseFloat(promedioData.promedio_dia_con_venta) || 0,
                 gastosDiarios: parseFloat(gananciaData.gastos_diarios) || 0,
@@ -152,6 +154,10 @@ const Dashboard = () => {
                 <div className="kpi-card">
                     <h2>Ventas Mixtas</h2>
                     <p>${dashboardData.ventasMixto}</p>
+                </div>
+                <div className="kpi-card">
+                    <h2>Venta Total del Mes</h2>
+                    <p>${dashboardData.ventasMes}</p>
                 </div>
                 <div className="kpi-card">
                     <h2>Promedio diario del mes</h2>
