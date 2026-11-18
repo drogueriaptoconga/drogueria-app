@@ -34,7 +34,8 @@ const getDefaultDates = () => {
 };
 
 const Traslados = () => {
-    const currentUser = getCurrentUser();
+    const currentUser = getCurrentUser() || {};
+    const isAdmin = (currentUser.role || '').toLowerCase() === 'admin';
     const defaultDates = getDefaultDates();
 
     const [searchTerm, setSearchTerm] = useState('');
@@ -65,10 +66,11 @@ const Traslados = () => {
 
         if (query.length > 2) {
             try {
+                // /api/productos ya está habilitado para vendedores y oculta los costos.
                 const response = await axios.get(
-                    `${API_BASE}/api/entradas/buscar?query=${encodeURIComponent(query)}`
+                    `${API_BASE}/api/productos?search=${encodeURIComponent(query)}`
                 );
-                setSearchResults(response.data);
+                setSearchResults(response.data.slice(0, 10));
             } catch (error) {
                 console.error('Error al buscar productos:', error);
                 setMensaje({ tipo: 'error', texto: 'Error al buscar productos' });
@@ -205,15 +207,6 @@ const Traslados = () => {
         cargarHistorial();
     }, [cargarEstadisticas, cargarHistorial]);
 
-    if ((currentUser.role || '').toLowerCase() === 'asesor') {
-        return (
-            <div className="traslados-container">
-                <h1>403 - No autorizado</h1>
-                <p>No tienes permisos para ver la gestión de traslados.</p>
-            </div>
-        );
-    }
-
     const stockResaltante = selectedProduct?.stock_total || 0;
     const valorTraslado =
         (Number(formData.cantidad) || 0) *
@@ -238,10 +231,12 @@ const Traslados = () => {
                     <h3>Total Unidades</h3>
                     <span className="numero">{estadisticas.total_unidades || 0}</span>
                 </div>
-                <div className="estadistica-card valor-card">
-                    <h3>Valor Trasladado</h3>
-                    <span className="numero">{formatCurrency(estadisticas.total_valor_trasladado)}</span>
-                </div>
+                {isAdmin && (
+                    <div className="estadistica-card valor-card">
+                        <h3>Valor Trasladado</h3>
+                        <span className="numero">{formatCurrency(estadisticas.total_valor_trasladado)}</span>
+                    </div>
+                )}
             </div>
 
             <div className="search-container">
@@ -264,7 +259,10 @@ const Traslados = () => {
                                     <strong>{product.codigo_producto}</strong> - {product.nombre}
                                 </div>
                                 <div className="product-details">
-                                    <small>Stock: {product.stock_total} | Costo: {formatCurrency(product.costo_unidad)}</small>
+                                    <small>
+                                        Stock: {product.stock_total}
+                                        {isAdmin && ` | Costo: ${formatCurrency(product.costo_unidad)}`}
+                                    </small>
                                 </div>
                             </div>
                         ))}
@@ -289,7 +287,9 @@ const Traslados = () => {
                             <div className="form-group info-group">
                                 <label>Información del Producto</label>
                                 <div className="info-display">
-                                    <div><strong>Costo unitario:</strong> {formatCurrency(selectedProduct.costo_unidad)}</div>
+                                    {isAdmin && (
+                                        <div><strong>Costo unitario:</strong> {formatCurrency(selectedProduct.costo_unidad)}</div>
+                                    )}
                                     <div><strong>Stock disponible:</strong> {stockResaltante} unidades</div>
                                 </div>
                             </div>
@@ -347,12 +347,14 @@ const Traslados = () => {
                             </div>
                         </div>
 
-                        <div className="resumen-grid">
-                            <div className="resumen-item total">
-                                <span>Valor del traslado:</span>
-                                <strong>{formatCurrency(valorTraslado)}</strong>
+                        {isAdmin && (
+                            <div className="resumen-grid">
+                                <div className="resumen-item total">
+                                    <span>Valor del traslado:</span>
+                                    <strong>{formatCurrency(valorTraslado)}</strong>
+                                </div>
                             </div>
-                        </div>
+                        )}
 
                         <div className="button-group">
                             <button
@@ -422,14 +424,14 @@ const Traslados = () => {
                                         <th>Producto</th>
                                         <th>Código</th>
                                         <th>Cantidad</th>
-                                        <th>Costo/U</th>
-                                        <th>Valor</th>
+                                        {isAdmin && <th>Costo/U</th>}
+                                        {isAdmin && <th>Valor</th>}
                                         <th>Origen</th>
                                         <th>Destino</th>
                                         <th>Observación</th>
                                         <th>Usuario</th>
                                         <th>Estado</th>
-                                        <th>Acción</th>
+                                        {isAdmin && <th>Acción</th>}
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -439,8 +441,8 @@ const Traslados = () => {
                                             <td>{t.nombre_producto || 'N/A'}</td>
                                             <td>{t.codigo_producto || 'N/A'}</td>
                                             <td>{t.cantidad}</td>
-                                            <td>{formatCurrency(t.costo_unidad)}</td>
-                                            <td>{formatCurrency(t.valor_traslado)}</td>
+                                            {isAdmin && <td>{formatCurrency(t.costo_unidad)}</td>}
+                                            {isAdmin && <td>{formatCurrency(t.valor_traslado)}</td>}
                                             <td>{t.punto_origen || '-'}</td>
                                             <td>{t.punto_destino || '-'}</td>
                                             <td>{t.observacion || '-'}</td>
@@ -450,20 +452,22 @@ const Traslados = () => {
                                                     <span className="anulado-badge">Anulado</span>
                                                 ) : 'Activo'}
                                             </td>
-                                            <td>
-                                                {!t.anulado && currentUser.role === 'admin' && (
-                                                    <button
-                                                        className="btn-anular"
-                                                        onClick={() => {
-                                                            setTrasladoAnular(t);
-                                                            setMotivoAnulacion('');
-                                                            setShowAnularModal(true);
-                                                        }}
-                                                    >
-                                                        Anular
-                                                    </button>
-                                                )}
-                                            </td>
+                                            {isAdmin && (
+                                                <td>
+                                                    {!t.anulado && (
+                                                        <button
+                                                            className="btn-anular"
+                                                            onClick={() => {
+                                                                setTrasladoAnular(t);
+                                                                setMotivoAnulacion('');
+                                                                setShowAnularModal(true);
+                                                            }}
+                                                        >
+                                                            Anular
+                                                        </button>
+                                                    )}
+                                                </td>
+                                            )}
                                         </tr>
                                     ))}
                                 </tbody>

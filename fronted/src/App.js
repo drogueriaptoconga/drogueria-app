@@ -111,7 +111,7 @@ function AppRoutes() {
           <Route path="/historial-ventas" element={<AdminRoute user={currentUser}><HistorialDeVentas /></AdminRoute>} />
           <Route path="/ventas-por-vendedor" element={<AdminRoute user={currentUser}><VentasPorVendedor /></AdminRoute>} />
           <Route path="/entradas-stock" element={<AdminRoute user={currentUser}><EntradasStock /></AdminRoute>} />
-          <Route path="/traslados" element={<AdminRoute user={currentUser}><Traslados /></AdminRoute>} />
+          <Route path="/traslados" element={<Traslados />} />
           <Route path="/gastos" element={<AdminRoute user={currentUser}><Gastos /></AdminRoute>} />
           <Route path="/reportes" element={<AdminRoute user={currentUser}><Reportes /></AdminRoute>} />
           <Route path="/usuarios" element={<AdminRoute user={currentUser}><Usuarios /></AdminRoute>} />

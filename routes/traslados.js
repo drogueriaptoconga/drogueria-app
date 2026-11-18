@@ -1,12 +1,19 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
-const { denyIfAsesor } = require('../middleware/roles');
+const { requireAdmin, requireSellerOrAdmin } = require('../middleware/roles');
 
 function getAuditUser(req) {
     const userId = req.user.id;
     const userName = req.user.nombre;
     return { userId, userName };
+}
+
+// Igual que en productos.js: los costos y márgenes solo los ve el admin.
+function sanitizeTraslado(traslado, req) {
+    if (req.user.role === 'admin') return traslado;
+    const { costo_unidad, valor_traslado, ...publicTraslado } = traslado;
+    return publicTraslado;
 }
 
 function buildTrasladoObservacion(puntoOrigen, puntoDestino, observacion) {
@@ -58,8 +65,9 @@ async function syncEntradasSequence(client) {
 // =============================
 // POST /api/traslados
 // Registrar un traslado de productos de un punto a otro
+// Disponible para admin y vendedor.
 // =============================
-router.post('/', denyIfAsesor, async (req, res) => {
+router.post('/', requireSellerOrAdmin, async (req, res) => {
     const { producto_id, cantidad, punto_origen, punto_destino, observacion } = req.body;
     const auditUser = getAuditUser(req);
 
@@ -155,7 +163,7 @@ router.post('/', denyIfAsesor, async (req, res) => {
 
         res.status(201).json({
             message: 'Traslado registrado exitosamente',
-            traslado,
+            traslado: sanitizeTraslado(traslado, req),
         });
     } catch (error) {
         await client.query('ROLLBACK');
@@ -169,8 +177,9 @@ router.post('/', denyIfAsesor, async (req, res) => {
 // =============================
 // GET /api/traslados
 // Listar todos los traslados con filtros
+// Disponible para admin y vendedor (sin costos para el vendedor).
 // =============================
-router.get('/', denyIfAsesor, async (req, res) => {
+router.get('/', requireSellerOrAdmin, async (req, res) => {
     const { fecha_desde, fecha_hasta, producto_id, page = 1, limit = 20 } = req.query;
 
     const params = [];
@@ -245,7 +254,7 @@ router.get('/', denyIfAsesor, async (req, res) => {
         const totalPages = Math.ceil(total / parseInt(limit, 10));
 
         res.json({
-            traslados,
+            traslados: traslados.map((traslado) => sanitizeTraslado(traslado, req)),
             paginacion: {
                 pagina_actual: parseInt(page, 10),
                 total_paginas: totalPages,
@@ -262,8 +271,9 @@ router.get('/', denyIfAsesor, async (req, res) => {
 // =============================
 // GET /api/traslados/estadisticas
 // Estadísticas de traslados
+// El valor trasladado (costos) solo se expone al admin.
 // =============================
-router.get('/estadisticas', denyIfAsesor, async (req, res) => {
+router.get('/estadisticas', requireSellerOrAdmin, async (req, res) => {
     const { fecha_desde, fecha_hasta } = req.query;
 
     const params = [];
@@ -295,12 +305,17 @@ router.get('/estadisticas', denyIfAsesor, async (req, res) => {
         const result = await db.query(query, params);
         const row = result.rows[0] || {};
 
-        res.json({
+        const payload = {
             total_traslados: parseInt(row.total_traslados) || 0,
             total_unidades: parseInt(row.total_unidades) || 0,
-            total_valor_trasladado: parseFloat(row.total_valor_trasladado) || 0,
             productos_diferentes: parseInt(row.productos_diferentes) || 0,
-        });
+        };
+
+        if (req.user.role === 'admin') {
+            payload.total_valor_trasladado = parseFloat(row.total_valor_trasladado) || 0;
+        }
+
+        res.json(payload);
     } catch (err) {
         console.error('Error al obtener estadísticas de traslados:', err);
         res.status(500).json({ error: 'Error interno del servidor' });
@@ -309,9 +324,9 @@ router.get('/estadisticas', denyIfAsesor, async (req, res) => {
 
 // =============================
 // PATCH /api/traslados/:id/anular
-// Anular (revertir) un traslado
+// Anular (revertir) un traslado. Solo admin: revierte stock y costos.
 // =============================
-router.patch('/:id/anular', denyIfAsesor, async (req, res) => {
+router.patch('/:id/anular', requireAdmin, async (req, res) => {
     const trasladoId = parseInt(req.params.id, 10);
     const { motivo_anulacion } = req.body;
     const auditUser = getAuditUser(req);
@@ -376,3 +391,4 @@ router.patch('/:id/anular', denyIfAsesor, async (req, res) => {
 module.exports = router;
 module.exports.buildTrasladoObservacion = buildTrasladoObservacion;
 module.exports.parseTrasladoObservacion = parseTrasladoObservacion;
+module.exports.sanitizeTraslado = sanitizeTraslado;

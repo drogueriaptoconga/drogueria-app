@@ -50,3 +50,37 @@ test('round-trip: build + parse es consistento', () => {
     assert.equal(parsed.punto_destino, 'Sucursal Norte');
     assert.equal(parsed.observacion, 'Stock de seguridad');
 });
+
+test('sanitizeTraslado conserva costos para el admin', () => {
+    const traslado = {
+        id: 1,
+        cantidad: 5,
+        costo_unidad: 1200,
+        valor_traslado: 6000,
+        punto_origen: 'Estante A',
+        punto_destino: 'Estante B',
+    };
+
+    const resultado = trasladosModule.sanitizeTraslado(traslado, { user: { role: 'admin' } });
+
+    assert.equal(resultado.costo_unidad, 1200);
+    assert.equal(resultado.valor_traslado, 6000);
+});
+
+test('sanitizeTraslado oculta costos al vendedor', () => {
+    const traslado = {
+        id: 1,
+        cantidad: 5,
+        costo_unidad: 1200,
+        valor_traslado: 6000,
+        punto_origen: 'Estante A',
+        punto_destino: 'Estante B',
+    };
+
+    const resultado = trasladosModule.sanitizeTraslado(traslado, { user: { role: 'vendedor' } });
+
+    assert.equal(resultado.costo_unidad, undefined);
+    assert.equal(resultado.valor_traslado, undefined);
+    assert.equal(resultado.cantidad, 5);
+    assert.equal(resultado.punto_origen, 'Estante A');
+});
