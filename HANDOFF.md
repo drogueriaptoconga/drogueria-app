@@ -86,6 +86,8 @@ No se ejecutaron tests que escriben en BD, ni servidores, ni migraciones.
 | Zona horaria `America/Bogota` | Todos los filtros “por día” deben usar esa zona. |
 | `fronted/` conserva el typo | Renombrarlo obliga a tocar scripts, imports y documentación. No hacerlo sin plan. |
 | Sin ORM y sin framework de tests | SQL parametrizado + `node:test`. Mantener el estilo minimalista. |
+| Un solo repositorio/código para Conga y Millo; la lógica de negocio es idéntica en las dos | La diferencia está solo en el `.env`, la BD local (datos, precios, cantidades) y el esquema del espejo en Supabase. El código se actualiza en ambas desde `main`. Nunca commitear `.env`, dumps ni datos; los esquemas se eligen por variable de entorno, no por código (ver `SETUP.md` §8.1). |
+| Espejo nocturno: Conga → `public`, Millo → `puerto_millo` | Ambas usan BD local como principal. `SUPABASE_SCHEMA` define el destino; el script rechaza destinos ambiguos. |
 
 ---
 
@@ -714,3 +716,32 @@ Copia este bloque al final del archivo y complétalo:
 - Los endpoints de `entradas` siguen siendo solo admin; por eso Traslados cambió a `/api/productos?search=`.
 
 **Siguiente paso:** iniciar sesión con un usuario vendedor, abrir **Traslados**, registrar un movimiento y verificar que el stock baja y que no se muestran costos.
+
+---
+
+### 2026-11-28 — Big Pickle — Espejo nocturno de Puerto Millo en `puerto_millo`
+
+**Objetivo:** habilitar que Puerto Millo siga usando su BD local como base principal y copie cada noche a Supabase, en el esquema `puerto_millo`, igual que hace Conga en `public`. El usuario lo pidió explícitamente para dar luz verde a la segunda droguería.
+
+**Cambios:**
+- `scripts/sync-to-supabase.js`: nuevo `SUPABASE_SCHEMA` (destino, default `public`) separado de `DB_SCHEMA` (origen local). Todas las consultas antes hardcodeadas a `public.` ahora usan los esquemas configurados (`getColumns`, `countRows`, `buildInsert`, lectura de origen, `TRUNCATE`, `setval`, `sync_control`). Preflight exige las 6 tablas más `sync_control` en el destino; se niega si `DB_SCHEMA` es distinto de `public` y falta `SUPABASE_SCHEMA`, o si origen y destino son la misma base y esquema. Imprime origen/destino en el log.
+- `scripts/migrate.js`: el esquema de migración es `DB_SCHEMA` para `local` y `SUPABASE_SCHEMA` para `supabase`; aplica `SET LOCAL search_path` dentro de la transacción para que el SQL sin calificar caiga en el esquema correcto.
+- `test/sync-schema.test.js`: nuevo test puro del INSERT calificado y de `normalizeSchema`.
+- `.env.example`, `AGENTS.md`, `SETUP.md`, `PUERTO_MILLO.md`: documentados `SUPABASE_SCHEMA`, el modelo de Millo (local + espejo nocturno), la primera sync que reemplaza el catálogo inicial y la tarea de Windows por PC. `SETUP.md` §8.1 deja claro qué se comparte por Git (código) y qué es propio de cada tienda (`.env`, BD local, esquema de Supabase).
+- `sync_control` registra el origen como `DB_NAME@local -> esquema_destino` y los errores llevan el prefijo `[esquema]`, para identificar en Supabase qué tienda escribió cada corrida.
+
+**Comandos ejecutados:**
+- `node --check scripts/sync-to-supabase.js scripts/migrate.js test/sync-schema.test.js` → OK.
+- `npm test` → 34/34 OK (incluye los 2 tests nuevos).
+- `git status` al inicio → limpio, `main` sincronizado con `origin/main`.
+
+**Sin probar:**
+- Sync real contra Supabase: **no se ejecutó** para no sobrescribir los espejos de Conga ni el catálogo base de Millo.
+- Creación de la tarea nocturna en la PC de Millo, ni login/ventas reales allí.
+
+**Riesgos / notas:**
+- La primera sincronización desde la BD local de Millo reemplazará en `puerto_millo` las 2.364 productos con stock 0 y el usuario `Admin` inicial. Hay que verificar antes esa BD local.
+- Si alguien configura `SUPABASE_SCHEMA=public` en Millo, sobrescribiría el espejo de Conga; las barreras evitan el caso "misma base + mismo esquema", pero no pueden adivinar la intención. Revisar el `.env` de cada PC.
+- No se tocó `.env`, ni datos reales, ni se hizo commit/push.
+
+**Siguiente paso:** enviar a la PC de Millo las instrucciones de `PUERTO_MILLO.md`, configurar `.env` con `SUPABASE_SCHEMA=puerto_millo`, correr migraciones, hacer la primera sync manual y verificar `puerto_millo.sync_control`, luego crear la tarea diaria a las 23:00.

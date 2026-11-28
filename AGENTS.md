@@ -222,7 +222,9 @@ No se usa `fecha_vencimiento` aquí (hay esquemas antiguos sin esa columna).
 
 ### Conexión
 
-`db.js` prioriza `DATABASE_URL`; si no existe, usa `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`. Con `DB_SSL=true` acepta certificados remotos (Supabase). Si `DB_SCHEMA` está definido, fija `search_path` a ese esquema (por ejemplo `puerto_millo`) y usa `public` como respaldo. Pool: `max 20`, timeout de conexión 2 s.
+`db.js` prioriza `DATABASE_URL`; si no existe, usa `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`. Con `DB_SSL=true` acepta certificados remotos (Supabase). Si `DB_SCHEMA` está definido, fija `search_path` a ese esquema local y usa `public` como respaldo. Pool: `max 20`, timeout de conexión 2 s.
+
+El espejo nocturno (`scripts/sync-to-supabase.js`) copia la BD local a Supabase. El esquema de origen es `DB_SCHEMA` (o `public`) y el destino es `SUPABASE_SCHEMA` (o `public`): Conga escribe en `public` y Millo en `puerto_millo`. El script valida que ambos esquemas existan, rechaza origen = destino en la misma base y exige `SUPABASE_SCHEMA` si `DB_SCHEMA` es distinto de `public`. `scripts/migrate.js` aplica las migraciones al esquema local con `DB_SCHEMA` y al de Supabase con `SUPABASE_SCHEMA`.
 
 ---
 
@@ -354,7 +356,10 @@ Estado actual:
 | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Conexión PostgreSQL. Default de `DB_NAME`: `drogueria_app`. |
 | `DATABASE_URL` | Alternativa de conexión única (Supabase/remoto); tiene prioridad. |
 | `DB_SSL` | `true` para conexiones remotas con SSL. |
-| `DB_SCHEMA` | Opcional. Esquema a usar (ej. `puerto_millo`). Por defecto `public`. |
+| `DB_SCHEMA` | Opcional. Esquema local que usa la app (por defecto `public`). |
+| `SUPABASE_SCHEMA` | Opcional. Esquema destino del espejo en Supabase (por defecto `public`; en Millo: `puerto_millo`). Obligatorio si `DB_SCHEMA` es distinto de `public`. |
+| `SUPABASE_DATABASE_URL` | Cadena del Session Pooler de Supabase para migraciones y sync de datos. |
+| `SUPABASE_SYNC_ENABLED` | `true` solo en las PCs de producción (Conga y Millo) para habilitar el espejo nocturno. |
 | `PG_DUMP_PATH` | Ruta completa a `pg_dump` si no está en `PATH`. |
 | `NODE_ENV` | `production` oculta detalles de error y logs de depuración. |
 

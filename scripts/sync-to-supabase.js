@@ -9,14 +9,22 @@ types.setTypeParser(1114, (value) => value);
 types.setTypeParser(1082, (value) => value);
 
 const TABLES = ['usuarios', 'productos', 'ventas', 'detalle_venta', 'entradas_stock', 'gastos'];
+const REQUIRED_TARGET_TABLES = [...TABLES, 'sync_control'];
 const BATCH_SIZE = 500;
 
-function buildSchemaOptions() {
-    const schema = (process.env.DB_SCHEMA || '').trim();
-    if (!schema) return {};
+function normalizeSchema(value, label) {
+    const schema = (value || '').trim() || 'public';
     if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(schema)) {
-        throw new Error('DB_SCHEMA no es un nombre de esquema valido.');
+        throw new Error(`${label} no es un nombre de esquema valido.`);
     }
+    return schema;
+}
+
+// Origen: esquema local donde corre la app. Destino: esquema del espejo en Supabase.
+const SOURCE_SCHEMA = normalizeSchema(process.env.DB_SCHEMA, 'DB_SCHEMA');
+const TARGET_SCHEMA = normalizeSchema(process.env.SUPABASE_SCHEMA, 'SUPABASE_SCHEMA');
+
+function buildSchemaOptions(schema) {
     return { options: `-c search_path=${schema},public` };
 }
 
@@ -25,7 +33,7 @@ function buildLocalConfig() {
         return {
             connectionString: process.env.DATABASE_URL,
             ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
-            ...buildSchemaOptions(),
+            ...buildSchemaOptions(SOURCE_SCHEMA),
         };
     }
     return {
@@ -35,7 +43,7 @@ function buildLocalConfig() {
         password: process.env.DB_PASSWORD,
         database: process.env.DB_NAME || 'drogueria_app',
         ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
-        ...buildSchemaOptions(),
+        ...buildSchemaOptions(SOURCE_SCHEMA),
     };
 }
 
@@ -49,7 +57,7 @@ function buildSupabaseConfig() {
         ssl: process.env.SUPABASE_DB_SSL === 'false' ? undefined : { rejectUnauthorized: false },
         connectionTimeoutMillis: 20000,
         application_name: 'drogueria-sync',
-        ...buildSchemaOptions(),
+        ...buildSchemaOptions(TARGET_SCHEMA),
     };
 }
 
@@ -99,7 +107,7 @@ async function resolveWithPublicDns(connectionString) {
         ssl: process.env.SUPABASE_DB_SSL === 'false' ? undefined : { rejectUnauthorized: false },
         connectionTimeoutMillis: 20000,
         application_name: 'drogueria-sync',
-        ...buildSchemaOptions(),
+        ...buildSchemaOptions(TARGET_SCHEMA),
     };
 }
 
@@ -141,24 +149,24 @@ async function createSupabaseClient(attempts = 3) {
     throw lastError;
 }
 
-async function getColumns(client, table) {
+async function getColumns(client, table, schema) {
     const { rows } = await client.query(
         `SELECT column_name
          FROM information_schema.columns
-         WHERE table_schema = 'public' AND table_name = $1
+         WHERE table_schema = $1 AND table_name = $2
          ORDER BY ordinal_position`,
-        [table]
+        [schema, table]
     );
-    if (!rows.length) throw new Error(`No existe public.${table} en la base local.`);
+    if (!rows.length) throw new Error(`No existe ${schema}.${table} en la base de origen.`);
     return rows.map((row) => row.column_name);
 }
 
-async function countRows(client, table) {
-    const { rows } = await client.query(`SELECT count(*)::int AS total FROM public."${table}"`);
+async function countRows(client, table, schema) {
+    const { rows } = await client.query(`SELECT count(*)::int AS total FROM "${schema}"."${table}"`);
     return rows[0].total;
 }
 
-function buildInsert(table, columns, rows) {
+function buildInsert(table, columns, rows, schema) {
     const params = [];
     let position = 1;
     const groups = rows.map(() => {
@@ -168,9 +176,26 @@ function buildInsert(table, columns, rows) {
     for (const row of rows) params.push(...row);
 
     return {
-        sql: `INSERT INTO public."${table}" (${columns.map((column) => `"${column}"`).join(', ')}) VALUES ${groups.join(', ')}`,
+        sql: `INSERT INTO "${schema}"."${table}" (${columns.map((column) => `"${column}"`).join(', ')}) VALUES ${groups.join(', ')}`,
         params,
     };
+}
+
+function isSameDatabase() {
+    const target = new URL(process.env.SUPABASE_DATABASE_URL);
+    let sourceHost;
+    let sourceDb;
+
+    if (process.env.DATABASE_URL) {
+        const source = new URL(process.env.DATABASE_URL);
+        sourceHost = source.hostname;
+        sourceDb = source.pathname;
+    } else {
+        sourceHost = process.env.DB_HOST || 'localhost';
+        sourceDb = `/${process.env.DB_NAME || 'drogueria_app'}`;
+    }
+
+    return sourceHost === target.hostname && sourceDb === target.pathname;
 }
 
 async function main() {
@@ -188,6 +213,20 @@ async function main() {
             throw new Error('Falta SUPABASE_DATABASE_URL en .env. Usa la cadena del Session Pooler de Supabase.');
         }
 
+        if (SOURCE_SCHEMA !== 'public' && !process.env.SUPABASE_SCHEMA) {
+            throw new Error(
+                'DB_SCHEMA define un esquema local distinto de public pero falta SUPABASE_SCHEMA. Define el esquema destino del espejo (por ejemplo puerto_millo) para no escribir en public.'
+            );
+        }
+
+        if (SOURCE_SCHEMA === TARGET_SCHEMA && isSameDatabase()) {
+            throw new Error(
+                'El origen y el destino apuntan a la misma base y esquema. El sync borraria datos reales; revisa DATABASE_URL/DB_HOST y SUPABASE_DATABASE_URL.'
+            );
+        }
+
+        console.log(`Origen: esquema ${SOURCE_SCHEMA}. Destino: Supabase/esquema ${TARGET_SCHEMA}.`);
+
         source = await createConnectedClient(buildLocalConfig, 'PostgreSQL local');
         console.log('Conectado a PostgreSQL local.');
         destination = await createSupabaseClient();
@@ -196,13 +235,14 @@ async function main() {
         const { rows: destinationTables } = await destination.query(
             `SELECT table_name
              FROM information_schema.tables
-             WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`
+             WHERE table_schema = $1 AND table_type = 'BASE TABLE'`,
+            [TARGET_SCHEMA]
         );
         const existing = new Set(destinationTables.map((row) => row.table_name));
-        const missing = TABLES.filter((table) => !existing.has(table));
+        const missing = REQUIRED_TARGET_TABLES.filter((table) => !existing.has(table));
         if (missing.length) {
             throw new Error(
-                `Faltan tablas en Supabase: ${missing.join(', ')}. Ejecuta primero: npm run db:supabase:schema`
+                `Faltan tablas en Supabase/${TARGET_SCHEMA}: ${missing.join(', ')}. Crea el esquema destino antes de sincronizar.`
             );
         }
 
@@ -210,9 +250,9 @@ async function main() {
         const payload = {};
 
         for (const table of TABLES) {
-            const columns = await getColumns(source, table);
+            const columns = await getColumns(source, table, SOURCE_SCHEMA);
             const { rows } = await source.query({
-                text: `SELECT * FROM public."${table}"`,
+                text: `SELECT * FROM "${SOURCE_SCHEMA}"."${table}"`,
                 rowMode: 'array',
             });
             payload[table] = { columns, rows };
@@ -228,12 +268,12 @@ async function main() {
 
             await destination.query(
                 `TRUNCATE TABLE
-                    public.detalle_venta,
-                    public.entradas_stock,
-                    public.gastos,
-                    public.productos,
-                    public.ventas,
-                    public.usuarios
+                    "${TARGET_SCHEMA}".detalle_venta,
+                    "${TARGET_SCHEMA}".entradas_stock,
+                    "${TARGET_SCHEMA}".gastos,
+                    "${TARGET_SCHEMA}".productos,
+                    "${TARGET_SCHEMA}".ventas,
+                    "${TARGET_SCHEMA}".usuarios
                  RESTART IDENTITY CASCADE`
             );
 
@@ -241,7 +281,7 @@ async function main() {
                 const { columns, rows } = payload[table];
                 for (let index = 0; index < rows.length; index += BATCH_SIZE) {
                     const batch = rows.slice(index, index + BATCH_SIZE);
-                    const { sql, params } = buildInsert(table, columns, batch);
+                    const { sql, params } = buildInsert(table, columns, batch, TARGET_SCHEMA);
                     await destination.query(sql, params);
                 }
                 console.log(`Copiado ${table}: ${rows.length} filas.`);
@@ -250,28 +290,28 @@ async function main() {
             for (const table of TABLES) {
                 await destination.query(
                     `SELECT setval(
-                        pg_get_serial_sequence('public.${table}', 'id'),
-                        COALESCE((SELECT MAX(id) FROM public.${table}), 1),
-                        (SELECT COUNT(*) > 0 FROM public.${table})
+                        pg_get_serial_sequence('${TARGET_SCHEMA}.${table}', 'id'),
+                        COALESCE((SELECT MAX(id) FROM "${TARGET_SCHEMA}"."${table}"), 1),
+                        (SELECT COUNT(*) > 0 FROM "${TARGET_SCHEMA}"."${table}")
                     )`
                 );
             }
 
             for (const table of TABLES) {
-                const destinationCount = await countRows(destination, table);
+                const destinationCount = await countRows(destination, table, TARGET_SCHEMA);
                 if (destinationCount !== counts[table]) {
                     throw new Error(
-                        `Conteo distinto en ${table}: local ${counts[table]}, Supabase ${destinationCount}`
+                        `Conteo distinto en ${table}: local ${counts[table]}, Supabase/${TARGET_SCHEMA} ${destinationCount}`
                     );
                 }
             }
 
             await destination.query(
-                `INSERT INTO public.sync_control (origen, estado, detalle, filas)
+                `INSERT INTO "${TARGET_SCHEMA}".sync_control (origen, estado, detalle, filas)
                  VALUES ($1, 'OK', $2, $3::jsonb)`,
                 [
-                    `${process.env.DB_NAME || 'drogueria_app'}@local`,
-                    'Sincronizacion completa',
+                    `${process.env.DB_NAME || 'drogueria_app'}@local -> ${TARGET_SCHEMA}`,
+                    `Sincronizacion completa en ${TARGET_SCHEMA}`,
                     JSON.stringify(counts),
                 ]
             );
@@ -283,9 +323,12 @@ async function main() {
             await destination.query('ROLLBACK').catch(() => {});
             try {
                 await destination.query(
-                    `INSERT INTO public.sync_control (origen, estado, detalle)
+                    `INSERT INTO "${TARGET_SCHEMA}".sync_control (origen, estado, detalle)
                      VALUES ($1, 'ERROR', $2)`,
-                    [`${process.env.DB_NAME || 'drogueria_app'}@local`, String(error.message).slice(0, 2000)]
+                    [
+                        `${process.env.DB_NAME || 'drogueria_app'}@local -> ${TARGET_SCHEMA}`,
+                        `[${TARGET_SCHEMA}] ${String(error.message)}`.slice(0, 2000),
+                    ]
                 );
             } catch (_) {
                 // Si ni siquiera se puede registrar el error, se reporta por consola.
@@ -307,7 +350,11 @@ if (require.main === module) {
 
 module.exports = {
     buildLocalConfig,
+    buildInsert,
     createConnectedClient,
     createSupabaseClient,
+    normalizeSchema,
+    SOURCE_SCHEMA,
+    TARGET_SCHEMA,
     TABLES,
 };

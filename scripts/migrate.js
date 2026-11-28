@@ -5,10 +5,18 @@ const {
     buildLocalConfig,
     createConnectedClient,
     createSupabaseClient,
+    normalizeSchema,
 } = require('./sync-to-supabase');
 
 const MIGRATIONS_DIR = path.join(__dirname, '..', 'migrations');
-const TARGET_SCHEMA = (process.env.DB_SCHEMA || 'public').trim();
+
+function getMigrationSchema(target) {
+    const isSupabase = target === 'supabase';
+    const value = isSupabase
+        ? process.env.SUPABASE_SCHEMA || 'public'
+        : process.env.DB_SCHEMA || 'public';
+    return normalizeSchema(value, isSupabase ? 'SUPABASE_SCHEMA' : 'DB_SCHEMA');
+}
 
 async function main() {
     const target = String(process.argv[2] || '').toLowerCase();
@@ -19,11 +27,7 @@ async function main() {
         return;
     }
 
-    if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(TARGET_SCHEMA)) {
-        console.error('DB_SCHEMA no es un nombre de esquema valido.');
-        process.exitCode = 1;
-        return;
-    }
+    const TARGET_SCHEMA = getMigrationSchema(target);
 
     const client = target === 'supabase'
         ? await createSupabaseClient()
@@ -61,6 +65,7 @@ async function main() {
 
             await client.query('BEGIN');
             try {
+                await client.query(`SET LOCAL search_path = "${TARGET_SCHEMA}", public`);
                 await client.query(sql);
                 await client.query(
                     `INSERT INTO "${TARGET_SCHEMA}".schema_migrations (filename) VALUES ($1)`,

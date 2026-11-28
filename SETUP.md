@@ -149,12 +149,17 @@ npm start
 - Manual en producción: `npm run db:supabase:sync`
 - Desde la app: botón **“Sincronizar ahora”** (solo admin)
 - Automática: tarea de Windows `Drogueria - Respaldo Supabase`, diaria a las 23:00.
+- Esquema destino: `SUPABASE_SCHEMA` (por defecto `public`). Puerto Conga usa `public`;
+  Puerto Millo usa `SUPABASE_SCHEMA=puerto_millo` con su BD local como origen. Ver
+  [`PUERTO_MILLO.md`](./PUERTO_MILLO.md).
 
 ### Candado de seguridad
 
-`SUPABASE_SYNC_ENABLED=true` **solo en producción**. En desarrollo debe quedar en `false`
-(o ausente). Si alguien pulsa el botón en desarrollo, el script se niega a correr y no
-sobrescribe el espejo de producción.
+`SUPABASE_SYNC_ENABLED=true` **solo en las PCs de producción** (Conga y Millo). En desarrollo
+debe quedar en `false` (o ausente). Si alguien pulsa el botón en desarrollo, el script se
+niega a correr y no sobrescribe el espejo de producción. El script también se niega si el
+origen y el destino son la misma base y esquema, o si `DB_SCHEMA` apunta a un esquema
+local distinto de `public` y falta `SUPABASE_SCHEMA`.
 
 Las **migraciones de esquema** sí se pueden aplicar a Supabase desde desarrollo
 (`npm run db:migrate:supabase`); lo que no se debe hacer desde desarrollo es el **sync de datos**.
@@ -205,20 +210,37 @@ Si algún día quieres automatizarlo, se puede crear una tarea a una hora fija (
 
 - Nunca commitear `.env`, dumps, logs ni `node_modules`.
 - No ejecutar el sync de datos desde desarrollo.
-- No escribir directamente en Supabase: el sync reemplaza las tablas de `public`.
+- No escribir directamente en Supabase: el sync reemplaza las tablas del esquema indicado en `SUPABASE_SCHEMA` (`public` en Conga, `puerto_millo` en Millo).
 - La tarea programada de Windows es específica de cada máquina; en desarrollo no hace falta.
 
 ## 8.1 Segunda droguería (Puerto Millo)
 
 Puerto Millo vive en el **mismo proyecto de Supabase**, en el esquema `puerto_millo`.
-Ya tiene el catálogo de productos con stock 0 y su propio Admin. Para desplegarla, sigue
-[`PUERTO_MILLO.md`](./PUERTO_MILLO.md). Lo esencial:
+Para desplegarla, sigue [`PUERTO_MILLO.md`](./PUERTO_MILLO.md). Lo esencial:
 
-- El `.env` de Puerto Millo usa `DATABASE_URL` apuntando a Supabase y `DB_SCHEMA=puerto_millo`.
-- `SUPABASE_SYNC_ENABLED=false`: allí Supabase es la base principal, no un espejo.
-- No se corre `db:supabase:sync` en Puerto Millo.
-- Las migraciones se aplican con `DB_SCHEMA=puerto_millo npm run db:migrate:supabase`.
-- El sync diario de la droguería actual solo toca `public`.
+- Puerto Millo usa su **BD local** como base principal (al igual que Conga).
+- Su `.env` lleva `SUPABASE_SCHEMA=puerto_millo` y `SUPABASE_SYNC_ENABLED=true`.
+- `DB_SCHEMA` se deja sin definir en Millo: la app usa `public` en su BD local.
+- `db:supabase:sync` y la tarea de las 23:00 **sí se ejecutan** en Millo, pero escriben
+  en `puerto_millo`; Conga sigue escribiendo en `public`.
+- Las migraciones se aplican con el `.env` de cada PC: locales en `DB_SCHEMA` y en
+  Supabase en `SUPABASE_SCHEMA`.
+
+### Qué se comparte entre Conga y Millo (y qué no)
+
+| Se comparte por Git (`main`) | Es propio de cada PC (nunca se commitea) |
+|---|---|
+| Código del backend y del frontend | `.env` (credenciales y `SUPABASE_SCHEMA`) |
+| Scripts, migraciones y tests | BD local: productos, stock, ventas, usuarios |
+| Documentación y correcciones de bugs | Esquema destino en Supabase (`public` / `puerto_millo`) |
+| Versión del repo que tiene cada tienda | Tarea programada de Windows y sus logs |
+
+Por eso un cambio de código llega a **las dos** droguerías al actualizar desde `main`;
+eso es lo que queremos: la lógica de negocio es la misma en ambas. Cada tienda maneja
+sus propios datos, precios y cantidades en su BD local. Lo que nunca debe mezclarse es
+la configuración ni los datos.
+En los commits se usa el prefijo `[ambas]` por defecto; `[conga]` o `[millo]` solo si
+un cambio aplica exclusivamente a una tienda (y aun así se evita meter datos en el repo).
 
 ## 9. Checklist de la nueva máquina
 
@@ -230,7 +252,7 @@ Ya tiene el catálogo de productos con stock 0 y su propio Admin. Para desplegar
 - [ ] Backend y frontend arrancan.
 - [ ] Login con Admin funciona.
 - [ ] Si vas a tocar Supabase: `npm run db:migrate:supabase` funciona.
-- [ ] Si es Puerto Millo: `DB_SCHEMA=puerto_millo` y `SUPABASE_SYNC_ENABLED=false`.
+- [ ] Si es Puerto Millo: `SUPABASE_SCHEMA=puerto_millo`, `DB_SCHEMA` sin definir y `SUPABASE_SYNC_ENABLED=true`.
 - [ ] Confirmaste que el botón “Sincronizar ahora” está bloqueado en desarrollo.
 
 ## 10. Seguridad
