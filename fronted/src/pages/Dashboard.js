@@ -62,7 +62,7 @@ const Dashboard = () => {
 
             const [ventasRes, gananciaRes, semanaRes, promedioRes, resumenRes] = await Promise.allSettled([
                 axios.get(`${API_BASE}/api/reportes/ventas_diarias`, { params, headers }),
-                axios.get(`${API_BASE}/api/reportes/ganancia_diaria`, { headers }),
+                axios.get(`${API_BASE}/api/reportes/ganancia_diaria`, { params: { fecha: selectedDate }, headers }),
                 axios.get(`${API_BASE}/api/reportes/ventas_semana`, { headers }),
                 axios.get(`${API_BASE}/api/reportes/promedio_mensual`, { headers }),
                 axios.get(`${API_BASE}/api/reportes/resumen`, {

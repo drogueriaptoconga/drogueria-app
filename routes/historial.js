@@ -126,24 +126,22 @@ router.get('/ventas_detallado', denyIfAsesor, async (req, res) => {
             dv.cantidad_vendida,
             dv.precio_venta,
             dv.tipo_venta,
-            CASE dv.tipo_venta
+            COALESCE(dv.costo_unitario, CASE dv.tipo_venta
                 WHEN 'Unidad' THEN COALESCE(p.costo_unidad, 0)
-                WHEN 'Sobre' THEN COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_sobre, 0)
-                WHEN 'Caja' THEN COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_caja, 0)
+                WHEN 'Sobre' THEN CASE WHEN COALESCE(p.venta_exclusiva_sobre, false) THEN COALESCE(p.costo_unidad, 0) ELSE COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_sobre, 0) END
+                WHEN 'Caja' THEN CASE WHEN COALESCE(p.venta_exclusiva_caja, false) THEN COALESCE(p.costo_unidad, 0) ELSE COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_caja, 0) END
                 WHEN 'Solo Sobre' THEN COALESCE(p.costo_unidad, 0)
                 WHEN 'Solo Caja' THEN COALESCE(p.costo_unidad, 0)
                 ELSE COALESCE(p.costo_unidad, 0)
-            END AS costo_por_unidad_venta,
-            GREATEST(0, (dv.precio_venta - (
-                CASE dv.tipo_venta
-                    WHEN 'Unidad' THEN COALESCE(p.costo_unidad, 0)
-                    WHEN 'Sobre' THEN COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_sobre, 0)
-                    WHEN 'Caja' THEN COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_caja, 0)
-                    WHEN 'Solo Sobre' THEN COALESCE(p.costo_unidad, 0)
-                    WHEN 'Solo Caja' THEN COALESCE(p.costo_unidad, 0)
-                    ELSE COALESCE(p.costo_unidad, 0)
-                END
-            )) * dv.cantidad_vendida) AS ganancia_linea
+            END) AS costo_por_unidad_venta,
+            GREATEST(0, (dv.precio_venta - COALESCE(dv.costo_unitario, CASE dv.tipo_venta
+                WHEN 'Unidad' THEN COALESCE(p.costo_unidad, 0)
+                WHEN 'Sobre' THEN CASE WHEN COALESCE(p.venta_exclusiva_sobre, false) THEN COALESCE(p.costo_unidad, 0) ELSE COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_sobre, 0) END
+                WHEN 'Caja' THEN CASE WHEN COALESCE(p.venta_exclusiva_caja, false) THEN COALESCE(p.costo_unidad, 0) ELSE COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_caja, 0) END
+                WHEN 'Solo Sobre' THEN COALESCE(p.costo_unidad, 0)
+                WHEN 'Solo Caja' THEN COALESCE(p.costo_unidad, 0)
+                ELSE COALESCE(p.costo_unidad, 0)
+            END)) * dv.cantidad_vendida) AS ganancia_linea
         FROM ventas AS v
         JOIN detalle_venta AS dv ON v.id = dv.venta_id 
         JOIN productos AS p ON dv.producto_id = p.id
@@ -159,16 +157,14 @@ router.get('/ventas_detallado', denyIfAsesor, async (req, res) => {
     `;
 
     const totalProfitQuery = `
-        SELECT SUM(GREATEST(0, (dv.precio_venta - (
-            CASE dv.tipo_venta
-                WHEN 'Unidad' THEN COALESCE(p.costo_unidad, 0)
-                WHEN 'Sobre' THEN COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_sobre, 0)
-                WHEN 'Caja' THEN COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_caja, 0)
-                WHEN 'Solo Sobre' THEN COALESCE(p.costo_unidad, 0)
-                WHEN 'Solo Caja' THEN COALESCE(p.costo_unidad, 0)
-                ELSE COALESCE(p.costo_unidad, 0)
-            END
-        )) * dv.cantidad_vendida)) AS total_ganancia
+        SELECT SUM(GREATEST(0, (dv.precio_venta - COALESCE(dv.costo_unitario, CASE dv.tipo_venta
+            WHEN 'Unidad' THEN COALESCE(p.costo_unidad, 0)
+            WHEN 'Sobre' THEN CASE WHEN COALESCE(p.venta_exclusiva_sobre, false) THEN COALESCE(p.costo_unidad, 0) ELSE COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_sobre, 0) END
+            WHEN 'Caja' THEN CASE WHEN COALESCE(p.venta_exclusiva_caja, false) THEN COALESCE(p.costo_unidad, 0) ELSE COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_caja, 0) END
+            WHEN 'Solo Sobre' THEN COALESCE(p.costo_unidad, 0)
+            WHEN 'Solo Caja' THEN COALESCE(p.costo_unidad, 0)
+            ELSE COALESCE(p.costo_unidad, 0)
+        END)) * dv.cantidad_vendida)) AS total_ganancia
         FROM ventas v
         JOIN detalle_venta dv ON v.id = dv.venta_id
         JOIN productos p ON dv.producto_id = p.id

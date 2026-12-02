@@ -191,7 +191,8 @@ router.post('/', async (req, res) => {
 
         let costoPromedioFinal = nuevoCosto;
         if (stockAnterior > 0 && costoAnterior > 0) {
-            costoPromedioFinal = parseFloat(((costoAnterior + nuevoCosto) / 2).toFixed(2));
+            // Promedio ponderado por cantidad (no promedio simple), para no inflar el costo.
+            costoPromedioFinal = parseFloat(((stockAnterior * costoAnterior + cantidadNueva * nuevoCosto) / (stockAnterior + cantidadNueva)).toFixed(2));
         }
         
         // 3. Determinar nuevos precios según el modo de venta

@@ -186,14 +186,16 @@ router.get('/ganancia_potencial', denyIfAsesor, async (req, res) => {
 
 // Ruta para obtener la ganancia del día y los costos asociados
 router.get('/ganancia_diaria', denyIfAsesor, async (req, res) => {
+    const fecha = req.query.fecha || null;
+    const diaSql = fecha ? '$1::date' : BUSINESS_DATE_SQL;
+    const diaParams = fecha ? [fecha] : [];
     try {
         const gananciaQuery = `
             SELECT 
-                SUM( (dv.precio_venta - (
-                    CASE dv.tipo_venta
+                SUM( (dv.precio_venta - COALESCE(dv.costo_unitario, CASE dv.tipo_venta
                         WHEN 'Unidad' THEN COALESCE(p.costo_unidad, 0)
-                        WHEN 'Sobre' THEN COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_sobre, 0)
-                        WHEN 'Caja' THEN COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_caja, 0)
+                        WHEN 'Sobre' THEN CASE WHEN COALESCE(p.venta_exclusiva_sobre, false) THEN COALESCE(p.costo_unidad, 0) ELSE COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_sobre, 0) END
+                        WHEN 'Caja' THEN CASE WHEN COALESCE(p.venta_exclusiva_caja, false) THEN COALESCE(p.costo_unidad, 0) ELSE COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_caja, 0) END
                         WHEN 'Solo Sobre' THEN COALESCE(p.costo_unidad, 0)
                         WHEN 'Solo Caja' THEN COALESCE(p.costo_unidad, 0)
                         ELSE COALESCE(p.costo_unidad, 0)
@@ -202,36 +204,36 @@ router.get('/ganancia_diaria', denyIfAsesor, async (req, res) => {
             FROM detalle_venta AS dv
             JOIN ventas AS v ON dv.venta_id = v.id
             JOIN productos AS p ON dv.producto_id = p.id
-            WHERE ${VENTA_DATE_SQL} = ${BUSINESS_DATE_SQL}
+            WHERE ${VENTA_DATE_SQL} = ${diaSql}
               AND COALESCE(v.anulado, false) = false
         `;
 
         const ventasQuery = `
             SELECT COALESCE(SUM(monto_total), 0) AS total_ventas_diarias
             FROM ventas
-            WHERE ${VENTA_DATE_SQL} = ${BUSINESS_DATE_SQL}
+            WHERE ${VENTA_DATE_SQL} = ${diaSql}
               AND COALESCE(anulado, false) = false;
         `;
 
         const gastosQuery = `
             SELECT SUM(monto) AS gastos_diarios
             FROM gastos
-            WHERE (fecha_gasto AT TIME ZONE '${BUSINESS_TIMEZONE}')::date = ${BUSINESS_DATE_SQL};
+            WHERE (fecha_gasto AT TIME ZONE '${BUSINESS_TIMEZONE}')::date = ${diaSql};
         `;
 
         const inversionQuery = `
             SELECT SUM(cantidad_entrada * costo_unidad_entrada) AS inversion_diaria
             FROM entradas_stock
-                        WHERE ${ENTRADA_DATE_SQL} = ${BUSINESS_DATE_SQL}
+                        WHERE ${ENTRADA_DATE_SQL} = ${diaSql}
               AND COALESCE(anulado, false) = false
               AND (observaciones IS NULL OR observaciones NOT ILIKE 'TRASLADO%');
         `;
 
         const [gananciaResult, ventasResult, gastosResult, inversionResult] = await Promise.all([
-            db.query(gananciaQuery),
-            db.query(ventasQuery),
-            db.query(gastosQuery),
-            db.query(inversionQuery)
+            db.query(gananciaQuery, diaParams),
+            db.query(ventasQuery, diaParams),
+            db.query(gastosQuery, diaParams),
+            db.query(inversionQuery, diaParams)
         ]);
 
         const gananciaBrutaDiaria = Math.round(parseFloat(gananciaResult.rows[0]?.ganancia_bruta_diaria) || 0);
@@ -343,16 +345,14 @@ router.get('/resumen', denyIfAsesor, async (req, res) => {
         const totalCapitalInvertido = parseFloat(capitalResult.rows[0]?.capital_invertido) || 0;
 
         const gananciaQuery = `
-            SELECT COALESCE(SUM((dv.precio_venta - (
-                CASE dv.tipo_venta
-                    WHEN 'Unidad' THEN COALESCE(p.costo_unidad, 0)
-                    WHEN 'Sobre' THEN COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_sobre, 0)
-                    WHEN 'Caja' THEN COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_caja, 0)
-                    WHEN 'Solo Sobre' THEN COALESCE(p.costo_unidad, 0)
-                    WHEN 'Solo Caja' THEN COALESCE(p.costo_unidad, 0)
-                    ELSE COALESCE(p.costo_unidad, 0)
-                END
-            )) * dv.cantidad_vendida), 0) AS total_ganancia
+            SELECT COALESCE(SUM((dv.precio_venta - COALESCE(dv.costo_unitario, CASE dv.tipo_venta
+                WHEN 'Unidad' THEN COALESCE(p.costo_unidad, 0)
+                WHEN 'Sobre' THEN CASE WHEN COALESCE(p.venta_exclusiva_sobre, false) THEN COALESCE(p.costo_unidad, 0) ELSE COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_sobre, 0) END
+                WHEN 'Caja' THEN CASE WHEN COALESCE(p.venta_exclusiva_caja, false) THEN COALESCE(p.costo_unidad, 0) ELSE COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_caja, 0) END
+                WHEN 'Solo Sobre' THEN COALESCE(p.costo_unidad, 0)
+                WHEN 'Solo Caja' THEN COALESCE(p.costo_unidad, 0)
+                ELSE COALESCE(p.costo_unidad, 0)
+            END)) * dv.cantidad_vendida), 0) AS total_ganancia
             FROM ventas v
             JOIN detalle_venta dv ON v.id = dv.venta_id
             JOIN productos p ON dv.producto_id = p.id

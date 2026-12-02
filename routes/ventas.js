@@ -35,29 +35,36 @@ function calcularDetalleVenta(producto, item) {
 
     let precioVentaPorItem = 0;
     let unidadesADescontar = 0;
+    let costoUnitario = 0;
+    const costoBase = Number(producto.costo_unidad) || 0;
 
     switch (tipoVenta) {
         case 'Unidad':
             precioVentaPorItem = Number(producto.precio_unidad) || 0;
             unidadesADescontar = cantidadVendida;
+            costoUnitario = costoBase;
             break;
         case 'Sobre':
             precioVentaPorItem = Number(producto.precio_por_sobre) || 0;
             unidadesADescontar = cantidadVendida * (Number(producto.unidades_por_sobre) || 0);
+            costoUnitario = costoBase * (Number(producto.unidades_por_sobre) || 0);
             break;
         case 'Caja':
             precioVentaPorItem = Number(producto.precio_por_caja) || 0;
             unidadesADescontar = cantidadVendida * (Number(producto.unidades_por_caja) || 0);
+            costoUnitario = costoBase * (Number(producto.unidades_por_caja) || 0);
             break;
         case 'Solo Sobre':
             precioVentaPorItem = Number(producto.precio_solo_sobre) || 0;
             // En modo exclusivo por sobre, el stock se maneja en sobres, no en unidades internas.
             unidadesADescontar = cantidadVendida;
+            costoUnitario = costoBase;
             break;
         case 'Solo Caja':
             precioVentaPorItem = Number(producto.precio_solo_caja) || 0;
             // En modo exclusivo por caja, el stock se maneja en cajas.
             unidadesADescontar = cantidadVendida;
+            costoUnitario = costoBase;
             break;
         default:
             throw new Error('Tipo de venta no válido');
@@ -70,7 +77,7 @@ function calcularDetalleVenta(producto, item) {
         throw new Error(`El producto no tiene una cantidad válida para venta por ${tipoVenta}`);
     }
 
-    return { precioVentaPorItem, unidadesADescontar };
+    return { precioVentaPorItem, unidadesADescontar, costoUnitario };
 }
 
 function validarDesglosePago(metodoPago, montoTotal, montoEfectivo, montoTransferencia) {
@@ -104,7 +111,7 @@ function calcularConsumoPorProducto(productos_db, productos) {
             throw new Error(`Producto con ID ${item.producto_id} no encontrado.`);
         }
 
-        const { precioVentaPorItem, unidadesADescontar } = calcularDetalleVenta(producto, item);
+        const { precioVentaPorItem, unidadesADescontar, costoUnitario } = calcularDetalleVenta(producto, item);
         montoTotal += precioVentaPorItem * Number(item.cantidad_vendida || 0);
 
         const acumulado = consumoPorProducto.get(productoId) || { producto, unidades: 0 };
@@ -116,6 +123,7 @@ function calcularConsumoPorProducto(productos_db, productos) {
             productoId,
             precioVentaPorItem,
             unidadesADescontar,
+            costoUnitario,
         });
     }
 
@@ -203,22 +211,22 @@ router.post('/', async (req, res) => {
         const ventaId = ventaResult.rows[0].id;
 
         // 3. Insertar cada línea en `detalle_venta` y actualizar el stock una vez por producto
-        for (const { item, productoId, precioVentaPorItem } of itemsCalculados) {
+        for (const { item, productoId, precioVentaPorItem, costoUnitario } of itemsCalculados) {
             const cantidadVendida = Number(item.cantidad_vendida);
 
             try {
                 await client.query(
-                    `INSERT INTO detalle_venta (venta_id, producto_id, cantidad_vendida, precio_venta, tipo_venta) 
-                     VALUES ($1, $2, $3, $4, $5)`,
-                    [ventaId, productoId, cantidadVendida, precioVentaPorItem, item.tipo_venta]
+                    `INSERT INTO detalle_venta (venta_id, producto_id, cantidad_vendida, precio_venta, tipo_venta, costo_unitario) 
+                     VALUES ($1, $2, $3, $4, $5, $6)`,
+                    [ventaId, productoId, cantidadVendida, precioVentaPorItem, item.tipo_venta, costoUnitario]
                 );
             } catch (error) {
                 if (error?.code === '23505' && /detalle_venta_pkey/i.test(error.message || '')) {
                     await syncDetalleVentaSequence(client);
                     await client.query(
-                        `INSERT INTO detalle_venta (venta_id, producto_id, cantidad_vendida, precio_venta, tipo_venta) 
-                         VALUES ($1, $2, $3, $4, $5)`,
-                        [ventaId, productoId, cantidadVendida, precioVentaPorItem, item.tipo_venta]
+                        `INSERT INTO detalle_venta (venta_id, producto_id, cantidad_vendida, precio_venta, tipo_venta, costo_unitario) 
+                         VALUES ($1, $2, $3, $4, $5, $6)`,
+                        [ventaId, productoId, cantidadVendida, precioVentaPorItem, item.tipo_venta, costoUnitario]
                     );
                 } else {
                     throw error;

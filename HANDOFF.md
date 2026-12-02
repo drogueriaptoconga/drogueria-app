@@ -737,6 +737,32 @@ Copia este bloque al final del archivo y complétalo:
 
 **Sin probar:**
 - Sync real contra Supabase: **no se ejecutó** para no sobrescribir los espejos de Conga ni el catálogo base de Millo.
+
+---
+
+### 2026-12-02 — Corrección de ganancia negativa espuria en Dashboard
+
+**Objetivo:** evitar que el Dashboard muestre ganancias y porcentajes negativos causados por recalcular ventas antiguas con la configuración actual del producto (p. ej. Winny etapa 2 x 30, vendido como `Caja` antes de quedar `venta_exclusiva_caja`, donde el reporte multiplicaba el costo por 30 y generaba −$811.810 en una línea). También corregir el costo promedio de entradas (promedio simple → ponderado) y que la ganancia del día respete la fecha seleccionada.
+
+**Cambios:**
+- `migrations/20261202_detalle_venta_costo_unitario.sql`: nueva columna `costo_unitario NUMERIC(10,2)` en `detalle_venta` para guardar el costo al momento de la venta.
+- `routes/ventas.js`: `calcularDetalleVenta` ahora devuelve `costoUnitario` (costo por ítem, en la misma unidad que `precio_venta`); el INSERT de `detalle_venta` lo persiste. `calcularConsumoPorProducto` lo propaga.
+- `routes/reportes.js` y `routes/historial.js`: el costo de cada línea usa `dv.costo_unitario` si existe; si no (ventas antiguas), se recalcula con la configuración actual, pero ahora trata `Caja`/`Sobre` de productos exclusivos como costo base (sin multiplicar), lo que corrige las ventas antiguas del caso Winny. Aplicado en `ganancia_diaria`, `resumen` y en el historial detallado (línea y total).
+- `routes/entradas.js`: costo promedio ponderado por cantidad en lugar de promedio simple (`((stock_anterior * costo_anterior) + (cantidad_nueva * costo_nuevo)) / (stock_anterior + cantidad_nueva)`).
+- `fronted/src/pages/Dashboard.js`: `/ganancia_diaria` recibe `fecha: selectedDate`, igual que `/ventas_diarias`, para que la ganancia del día corresponda al filtro de fecha visible.
+- `test/ventas-payment.test.js`: expectativa actualizada con `costoUnitario`.
+
+**Comandos ejecutados:**
+- `node --check` sobre `routes/*.js` → OK.
+- `node --test "test/*.test.js"` → 30/30 OK (las pruebas que requieren BD local fallan por autenticación del entorno, preexistentes y no relacionadas).
+
+**Sin probar:**
+- Aplicación de la migración y verificación visual en Conga; se aplicará con el botón "Actualizar Drogueria App" (que corre `db:migrate:local`/`db:migrate:supabase` y reinicia).
+- Backfill de `costo_unitario` para ventas antiguas: no se realiza (regla de no tocar datos). Las ventas antiguas siguen usando el fallback con la heurística de exclusividad.
+
+**Riesgos / notas:**
+- Si la migración no se aplica antes del código, el INSERT fallará por columna inexistente. Por eso el botón "Actualizar Drogueria App" (que aplica migraciones primero) es el canal correcto.
+- La heurística de exclusividad para ventas antiguas asume que la configuración actual refleja cómo se vendió el producto; para productos que cambiaron de modo (exclusivo ↔ normal) el costo aproximado puede seguir siendo inexacto, pero ya no genera pérdidas espurias del orden de costo × N.
 - Creación de la tarea nocturna en la PC de Millo, ni login/ventas reales allí.
 
 **Riesgos / notas:**

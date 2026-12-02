@@ -18,7 +18,7 @@ test('permite venta exclusiva usando el precio de la presentación', () => {
       tipo_venta: 'Solo Caja',
       cantidad_vendida: 1,
     }),
-    { precioVentaPorItem: 8000, unidadesADescontar: 1 }
+    { precioVentaPorItem: 8000, unidadesADescontar: 1, costoUnitario: 0 }
   );
 });
 
