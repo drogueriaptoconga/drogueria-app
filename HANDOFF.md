@@ -771,3 +771,21 @@ Copia este bloque al final del archivo y complétalo:
 - No se tocó `.env`, ni datos reales, ni se hizo commit/push.
 
 **Siguiente paso:** enviar a la PC de Millo las instrucciones de `PUERTO_MILLO.md`, configurar `.env` con `SUPABASE_SCHEMA=puerto_millo`, correr migraciones, hacer la primera sync manual y verificar `puerto_millo.sync_control`, luego crear la tarea diaria a las 23:00.
+
+### 2026-12-02 — Copilot — Verificación del Dashboard local antes de integrar la corrección
+
+**Objetivo:** reproducir en el programa en ejecución el negativo informado y distinguirlo de los valores del Dashboard actual.
+
+**Verificación:**
+- Se levantaron frontend y backend locales, se inició sesión como administrador y se inspeccionó el Dashboard en navegador. La base conectada fue `drogueria_app.public`.
+- Con fecha seleccionada `2026-11-16`, “Ventas del Día” mostró $549.000 y “Ganancia Neta del Día” mostró $0. La ruta `/api/reportes/ganancia_diaria` devolvió cero porque se estaba consultando con la fecha actual y sin recibir/aplicar la fecha seleccionada.
+- Una consulta de solo lectura que aplicó la fórmula histórica del reporte encontró para 2026-11-16 una ganancia de -$621.182,51 (-113,15 %); los gastos registrados ese día eran $0. La única línea negativa fue la venta 5517: producto 2347, Winny etapa 2 x 30, tipo `Caja`, precio $32.000 y costo calculado $843.810, generando -$811.810.
+- El producto no tenía entradas de stock. Al momento de la inspección estaba configurado como exclusivo por caja y modificado después de la venta; usando el costo de la presentación exclusiva, esa línea daría +$3.873. No se encontró historial que permita confirmar el modo de venta original.
+- El Dashboard mostró resumen mensual positivo: noviembre $5.091.218,91 (33,19 %) y diciembre $151.630,39 (36,53 %). La instancia de producción no fue consultada.
+- Durante la revisión, `origin/main` ya contenía el commit `55b27ae`, que guarda el costo por línea, corrige el fallback de ventas antiguas y pasa la fecha seleccionada al KPI diario. Se integró con fast-forward. La migración nueva no se aplicó en esta verificación.
+- Después de integrar `origin/main`: `node --test "test/*.test.js"` → 34/34 OK; `node --check` de los archivos JS afectados → OK; `npm run build` → OK con warnings preexistentes en `Reportes.js` y `useProductosLogic.js`. El SQL de migración se probó en una tabla temporal dentro de una transacción revertida.
+- La base local aún no tiene `detalle_venta.costo_unitario`. No se reinició el backend con el código nuevo ni se aplicó la migración a datos persistentes; la actualización operativa debe aplicar primero la migración y luego reiniciar.
+
+**Cambios de esta verificación:** únicamente esta entrada documental; no se alteraron datos de negocio ni se aplicó migración.
+
+**Siguiente paso:** en cada instancia local, aplicar la migración antes de usar el código actualizado; después comprobar el KPI del 16/11 y confirmar visualmente el Dashboard.
