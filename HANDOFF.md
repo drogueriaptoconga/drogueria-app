@@ -838,3 +838,10 @@ Copia este bloque al final del archivo y complétalo:
 **Riesgos / notas:**
 - No ejecutar el sync sin `SUPABASE_SCHEMA=puerto_millo`: escribiría sobre `public` (Conga).
 - La tarea es "Solo interactivo": requiere sesión de Windows iniciada.
+
+**Cierre (misma sesion):** se completo la configuracion.
+- Se reseteo la clave de la BD del proyecto Supabase `drogueria` y se actualizo `.env` (local, no versionado) con `SUPABASE_DATABASE_URL` del Session Pooler, `SUPABASE_DB_SSL=true`, `SUPABASE_SYNC_ENABLED=true` y `SUPABASE_SCHEMA=puerto_millo`.
+- Sync ejecutada y verificada: `puerto_millo` = usuarios 3, productos 2430, ventas 0, detalle 0, entradas 0, gastos 0; `sync_control` = OK.
+- El esquema `public` de ese proyecto no tiene tablas de la drogueria; el respaldo de Conga vive en otro proyecto, asi que no se afecto.
+- `scripts/sync-supabase-puerto-millo.bat` probado a mano: codigo 0.
+- Pendiente operativo: la tarea es "Solo interactivo" (requiere sesion de Windows iniciada). El otro PC de Conga debe actualizar su `SUPABASE_DATABASE_URL` si usaba la clave anterior del proyecto `drogueria`.
