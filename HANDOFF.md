@@ -789,3 +789,30 @@ Copia este bloque al final del archivo y complétalo:
 **Cambios de esta verificación:** únicamente esta entrada documental; no se alteraron datos de negocio ni se aplicó migración.
 
 **Siguiente paso:** en cada instancia local, aplicar la migración antes de usar el código actualizado; después comprobar el KPI del 16/11 y confirmar visualmente el Dashboard.
+
+### 2026-12-02 — Aplicación de la migración pendiente de costo unitario
+
+**Objetivo:** corregir el bloqueo operativo de ventas después de integrar el cambio que guarda `costo_unitario` en `detalle_venta`.
+
+**Diagnóstico:**
+- El código de ventas y reportes exige la columna `detalle_venta.costo_unitario`.
+- Esta columna estaba documentada como pendiente de aplicar y el historial anterior advertía que sin la migración el INSERT de ventas fallaría.
+
+**Cambios:**
+- Se aplicó `migrations/20261202_detalle_venta_costo_unitario.sql` sobre la base local mediante `npm run db:migrate:local`.
+- Resultado: `OK 20261202_detalle_venta_costo_unitario.sql`; migración registrada en `public.schema_migrations`.
+- Se reinició el backend puntual: la API respondió `200 OK` en `http://127.0.0.1:3001/api/test`.
+
+**Comandos ejecutados:**
+- `npm run db:migrate:local` → OK.
+- `node --test "test/*.test.js"` → 34/34 OK.
+- `node --check routes/ventas.js routes/reportes.js routes/historial.js` → OK.
+- Reinicio y comprobación del puerto 3001 → backend activo.
+- `npm test -- --watchAll=false` en `fronted` → 2 suites/7 tests pasaron; una suite de `App.test.js` no pudo cargar `react-router/dom` desde `react-router-dom`, no relacionado con ventas.
+
+**Sin probar:**
+- Venta real end-to-end desde el navegador compartido, pues no hay una página abierta compartida en esta sesión.
+
+**Riesgos / notas:**
+- La misma migración debe aplicarse en cualquier otra instalación antes de desplegar el código nuevo.
+- Se debe ejecutar `npm run db:migrate:supabase` si el código también se instala sobre la base remota; la migración local no reemplaza ese destino.

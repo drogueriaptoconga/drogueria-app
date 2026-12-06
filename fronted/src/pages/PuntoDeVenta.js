@@ -230,7 +230,7 @@ const PuntoDeVenta = () => {
                 id: response.data.venta_id,
                 numero: response.data.venta_id,
                 fecha: new Date().toLocaleString('es-CO'),
-                empresa: 'Drogueria Puerto Conga',
+                empresa: 'Drogueria Puerto Millo',
                 cliente: {
                     nombre: clienteData.nombre || 'Cliente general',
                     cedula: clienteData.cedula || 'N/A',

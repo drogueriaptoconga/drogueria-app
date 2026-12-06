@@ -85,7 +85,7 @@ const Login = ({ onLogin }) => {
 
     return (
         <main className="login-shell">
-            <section className="login-brand" aria-label="Droguería Puerto Conga">
+            <section className="login-brand" aria-label="Droguería Puerto Millo">
                 <div className="login-brand__glow login-brand__glow--one" aria-hidden="true" />
                 <div className="login-brand__glow login-brand__glow--two" aria-hidden="true" />
 
@@ -95,7 +95,7 @@ const Login = ({ onLogin }) => {
                     </span>
                     <div>
                         <p className="login-brand__name">Droguería</p>
-                        <p className="login-brand__subname">Puerto Conga</p>
+                        <p className="login-brand__subname">Puerto Millo</p>
                     </div>
                 </header>
 
@@ -126,7 +126,7 @@ const Login = ({ onLogin }) => {
                     </ul>
                 </div>
 
-                <p className="login-brand__footer">Puerto Conga · Colombia</p>
+                <p className="login-brand__footer">Puerto Millo · Colombia</p>
             </section>
 
             <section className="login-panel">
@@ -217,7 +217,7 @@ const Login = ({ onLogin }) => {
                 </div>
 
                 <p className="login-legal">
-                    © {new Date().getFullYear()} Droguería Puerto Conga · Acceso seguro
+                    © {new Date().getFullYear()} Droguería Puerto Millo · Acceso seguro
                 </p>
             </section>
         </main>
