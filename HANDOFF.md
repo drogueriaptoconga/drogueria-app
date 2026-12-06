@@ -816,3 +816,25 @@ Copia este bloque al final del archivo y complétalo:
 **Riesgos / notas:**
 - La misma migración debe aplicarse en cualquier otra instalación antes de desplegar el código nuevo.
 - Se debe ejecutar `npm run db:migrate:supabase` si el código también se instala sobre la base remota; la migración local no reemplaza ese destino.
+
+
+### 2026-12-06 - SubQ Savant - Supabase puerto_millo y repo en GitHub
+
+**Objetivo:** dejar Puerto Millo con su propio esquema espejo en Supabase y el repo actualizable desde cualquier lugar.
+
+**Cambios:**
+- Supabase (proyecto `drogueria`, org EstibenCapdevilla, ref `uprtvwsmxtrdjnwimiux`): creado el esquema `puerto_millo` con las 7 tablas (`usuarios`, `productos`, `ventas`, `detalle_venta`, `entradas_stock`, `gastos`, `sync_control`). `public` (Conga) no se tocó.
+- `scripts/sync-supabase-puerto-millo.bat`: variante local que fija `SUPABASE_SCHEMA=puerto_millo` antes del sync (dotenv no pisa variables ya definidas). La tarea programada de este PC ahora ejecuta este archivo.
+- Tarea `Drogueria - Respaldo Supabase`: reprogramada a las 9:00 p. m. (antes 11:00 p. m.).
+- GitHub: push de `e5a6ce3` (branding Puerto Millo) a `origin/main`.
+
+**Comandos ejecutados:**
+- `schtasks /Change` para hora y acción de la tarea.
+- SQL del esquema ejecutado en el SQL Editor de Supabase.
+
+**Sin probar:**
+- Sync real contra Supabase: se necesita actualizar `SUPABASE_DATABASE_URL` en `.env` (el actual apunta a un proyecto viejo, `mddl...`, que ya no resuelve).
+
+**Riesgos / notas:**
+- No ejecutar el sync sin `SUPABASE_SCHEMA=puerto_millo`: escribiría sobre `public` (Conga).
+- La tarea es "Solo interactivo": requiere sesión de Windows iniciada.
