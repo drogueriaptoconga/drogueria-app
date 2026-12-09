@@ -29,11 +29,12 @@ const ProductTable = ({ productos, showLowStock, handleEdit, handleDelete, isLoa
 
     const filteredProductos = productos.filter(p => {
         if (showLowStock) {
+            const rawMin = p.stock_minimo_alerta;
+            if (rawMin === null || rawMin === undefined || rawMin === '') return false;
+            const stockMinimo = Number(rawMin);
+            if (!Number.isFinite(stockMinimo) || stockMinimo <= 0) return false;
             const stockTotal = Number(p.stock_total) || 0;
-            const stockMinimo = p.stock_minimo_alerta === null || p.stock_minimo_alerta === undefined || p.stock_minimo_alerta === ''
-                ? 0
-                : Number(p.stock_minimo_alerta) || 0;
-            return stockTotal === 0 || stockTotal <= stockMinimo;
+            return stockTotal <= stockMinimo;
         }
         return true;
     });
@@ -70,11 +71,10 @@ const ProductTable = ({ productos, showLowStock, handleEdit, handleDelete, isLoa
                     <tbody>
                         {filteredProductos.map(producto => {
                             const expirationStatus = getExpirationStatus(producto.fecha_vencimiento, producto.dias_alerta_vencimiento);
+                            const rawMin = producto.stock_minimo_alerta;
+                            const stockMinimo = (rawMin === null || rawMin === undefined || rawMin === '') ? NaN : Number(rawMin);
                             const stockTotal = Number(producto.stock_total) || 0;
-                            const stockMinimo = producto.stock_minimo_alerta === null || producto.stock_minimo_alerta === undefined || producto.stock_minimo_alerta === ''
-                                ? 0
-                                : Number(producto.stock_minimo_alerta) || 0;
-                            const isLowStock = stockTotal === 0 || stockTotal <= stockMinimo;
+                            const isLowStock = Number.isFinite(stockMinimo) && stockMinimo > 0 && stockTotal <= stockMinimo;
                             
                             const rowClass = expirationStatus === 'expired' ? 'expired-row' : 
                                              expirationStatus === 'warning' ? 'warning-row' : 

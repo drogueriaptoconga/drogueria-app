@@ -39,12 +39,14 @@ function getAuditUser(req) {
 function shouldShowInLowStockList(producto) {
     if (!producto) return false;
 
-    const stockTotal = Number(producto.stock_total) || 0;
-    const stockMinimo = producto.stock_minimo_alerta === null || producto.stock_minimo_alerta === undefined || producto.stock_minimo_alerta === ''
-        ? 0
-        : Number(producto.stock_minimo_alerta) || 0;
+    const rawMin = producto.stock_minimo_alerta;
+    if (rawMin === null || rawMin === undefined || rawMin === '') return false;
 
-    return stockTotal === 0 || stockTotal <= stockMinimo;
+    const stockMinimo = Number(rawMin);
+    if (!Number.isFinite(stockMinimo) || stockMinimo <= 0) return false;
+
+    const stockTotal = Number(producto.stock_total) || 0;
+    return stockTotal <= stockMinimo;
 }
 
 async function getNextProductId() {
@@ -95,7 +97,7 @@ router.get('/', async (req, res) => {
     }
 
     if (showLowStock) {
-        conditions.push('(stock_total = 0 OR stock_total <= COALESCE(stock_minimo_alerta, 0))');
+        conditions.push('(stock_minimo_alerta IS NOT NULL AND stock_minimo_alerta > 0 AND stock_total <= stock_minimo_alerta)');
     }
 
     if (conditions.length > 0) {
@@ -145,7 +147,7 @@ router.get('/estadisticas', requireAdmin, async (req, res) => {
         const query = `
             SELECT 
                 COUNT(*) as total,
-                SUM(CASE WHEN stock_total = 0 OR stock_total <= COALESCE(stock_minimo_alerta, 0) THEN 1 ELSE 0 END) as stock_bajo,
+                SUM(CASE WHEN stock_minimo_alerta IS NOT NULL AND stock_minimo_alerta > 0 AND stock_total <= stock_minimo_alerta THEN 1 ELSE 0 END) as stock_bajo,
                 SUM(CASE WHEN fecha_vencimiento < CURRENT_DATE THEN 1 ELSE 0 END) as vencidos,
                 SUM(CASE WHEN fecha_vencimiento IS NOT NULL AND fecha_vencimiento >= CURRENT_DATE AND fecha_vencimiento <= (CURRENT_DATE + (COALESCE(dias_alerta_vencimiento, 0) || ' days')::INTERVAL) THEN 1 ELSE 0 END) as por_vencer,
                 SUM(CASE WHEN venta_exclusiva_sobre = true THEN 1 ELSE 0 END) as exclusivos_sobre,
@@ -555,10 +557,12 @@ router.get('/alertas/stock-bajo', requireAdmin, async (req, res) => {
                 nombre,
                 stock_total,
                 stock_minimo_alerta,
-                (stock_total - COALESCE(stock_minimo_alerta, 0)) as diferencia
+                (stock_total - stock_minimo_alerta) as diferencia
             FROM productos 
-            WHERE stock_total = 0 OR stock_total <= COALESCE(stock_minimo_alerta, 0)
-            ORDER BY diferencia ASC
+            WHERE stock_minimo_alerta IS NOT NULL
+              AND stock_minimo_alerta > 0
+              AND stock_total <= stock_minimo_alerta
+            ORDER BY diferencia ASC, nombre ASC
         `;
         
         const result = await db.query(query);
