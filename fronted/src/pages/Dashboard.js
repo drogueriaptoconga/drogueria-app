@@ -42,6 +42,7 @@ const Dashboard = () => {
         gananciaNetaDiaria: 0,
         gananciaMensual: 0,
         porcentajeGananciaMensual: 0,
+        capitalInvertido: 0,
         ventasSemana: []
     });
     const [loading, setLoading] = useState(true);
@@ -91,6 +92,7 @@ const Dashboard = () => {
                 gananciaNetaDiaria: parseFloat(gananciaData.ganancia_neta_diaria) || 0,
                 gananciaMensual: parseFloat(resumenData.gananciaNeta) || 0,
                 porcentajeGananciaMensual: parseFloat(resumenData.porcentajeGananciaNeta) || 0,
+                capitalInvertido: parseFloat(resumenData.totalCapitalInvertido) || 0,
                 ventasSemana: Array.isArray(semanaData) ? semanaData : []
             }));
 
@@ -186,6 +188,10 @@ const Dashboard = () => {
                 <div className="kpi-card">
                     <h2>% Ganancia Neta del Mes</h2>
                     <p style={{color: '#28a745'}}>{dashboardData.porcentajeGananciaMensual}%</p>
+                </div>
+                <div className="kpi-card">
+                    <h2>Capital Invertido</h2>
+                    <p>${dashboardData.capitalInvertido}</p>
                 </div>
             </div>
 
