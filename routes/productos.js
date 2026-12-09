@@ -46,7 +46,10 @@ function shouldShowInLowStockList(producto) {
     if (!Number.isFinite(stockMinimo) || stockMinimo <= 0) return false;
 
     const stockTotal = Number(producto.stock_total) || 0;
-    return stockTotal <= stockMinimo;
+    const tieneEntrada = producto.fecha_ultima_entrada !== null && producto.fecha_ultima_entrada !== undefined && producto.fecha_ultima_entrada !== '';
+    const gestionadoPorStock = tieneEntrada || stockTotal > 0;
+
+    return gestionadoPorStock && stockTotal <= stockMinimo;
 }
 
 async function getNextProductId() {
@@ -97,7 +100,7 @@ router.get('/', async (req, res) => {
     }
 
     if (showLowStock) {
-        conditions.push('(stock_minimo_alerta IS NOT NULL AND stock_minimo_alerta > 0 AND stock_total <= stock_minimo_alerta)');
+        conditions.push('(stock_minimo_alerta IS NOT NULL AND stock_minimo_alerta > 0 AND (fecha_ultima_entrada IS NOT NULL OR stock_total > 0) AND stock_total <= stock_minimo_alerta)');
     }
 
     if (conditions.length > 0) {
@@ -147,7 +150,7 @@ router.get('/estadisticas', requireAdmin, async (req, res) => {
         const query = `
             SELECT 
                 COUNT(*) as total,
-                SUM(CASE WHEN stock_minimo_alerta IS NOT NULL AND stock_minimo_alerta > 0 AND stock_total <= stock_minimo_alerta THEN 1 ELSE 0 END) as stock_bajo,
+                SUM(CASE WHEN stock_minimo_alerta IS NOT NULL AND stock_minimo_alerta > 0 AND (fecha_ultima_entrada IS NOT NULL OR stock_total > 0) AND stock_total <= stock_minimo_alerta THEN 1 ELSE 0 END) as stock_bajo,
                 SUM(CASE WHEN fecha_vencimiento < CURRENT_DATE THEN 1 ELSE 0 END) as vencidos,
                 SUM(CASE WHEN fecha_vencimiento IS NOT NULL AND fecha_vencimiento >= CURRENT_DATE AND fecha_vencimiento <= (CURRENT_DATE + (COALESCE(dias_alerta_vencimiento, 0) || ' days')::INTERVAL) THEN 1 ELSE 0 END) as por_vencer,
                 SUM(CASE WHEN venta_exclusiva_sobre = true THEN 1 ELSE 0 END) as exclusivos_sobre,
@@ -561,6 +564,7 @@ router.get('/alertas/stock-bajo', requireAdmin, async (req, res) => {
             FROM productos 
             WHERE stock_minimo_alerta IS NOT NULL
               AND stock_minimo_alerta > 0
+              AND (fecha_ultima_entrada IS NOT NULL OR stock_total > 0)
               AND stock_total <= stock_minimo_alerta
             ORDER BY diferencia ASC, nombre ASC
         `;
