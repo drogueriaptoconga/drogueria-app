@@ -7,7 +7,11 @@ async function syncSequenceByName(client, tableName) {
     const maxResult = await client.query(`SELECT COALESCE(MAX(id), 0) AS max_id FROM ${tableName}`);
     const maxId = parseInt(maxResult.rows[0]?.max_id || '0', 10);
     const sequenceName = `public.${tableName}_id_seq`;
-    await client.query('SELECT setval($1, $2, true)', [sequenceName, maxId]);
+    if (maxId <= 0) {
+        await client.query('SELECT setval($1, 1, false)', [sequenceName]);
+    } else {
+        await client.query('SELECT setval($1, $2, true)', [sequenceName, maxId]);
+    }
 }
 
 async function syncVentaSequence(client) {

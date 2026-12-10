@@ -24,8 +24,17 @@ async function syncDatabaseSequences() {
     try {
         const client = await db.pool.connect();
         try {
-            await client.query("SELECT setval('public.ventas_id_seq', COALESCE((SELECT MAX(id) FROM ventas), 0), true)");
-            await client.query("SELECT setval('public.detalle_venta_id_seq', COALESCE((SELECT MAX(id) FROM detalle_venta), 0), true)");
+            const sync = async (table, seq) => {
+                const result = await client.query(`SELECT COALESCE(MAX(id), 0) AS max_id FROM ${table}`);
+                const maxId = parseInt(result.rows[0]?.max_id || '0', 10);
+                if (maxId <= 0) {
+                    await client.query('SELECT setval($1, 1, false)', [seq]);
+                } else {
+                    await client.query('SELECT setval($1, $2, true)', [seq, maxId]);
+                }
+            };
+            await sync('ventas', 'public.ventas_id_seq');
+            await sync('detalle_venta', 'public.detalle_venta_id_seq');
         } finally {
             client.release();
         }
