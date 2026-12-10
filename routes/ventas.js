@@ -18,6 +18,48 @@ async function syncDetalleVentaSequence(client) {
     await syncSequenceByName(client, 'detalle_venta');
 }
 
+async function insertDetalleVenta(client, ventaId, productoId, cantidadVendida, precioVentaPorItem, tipoVenta, costoUnitario) {
+    const attempts = [
+        {
+            sql: `INSERT INTO detalle_venta (venta_id, producto_id, cantidad_vendida, precio_venta, tipo_venta, costo_unitario)
+                  VALUES ($1, $2, $3, $4, $5, $6)`,
+            params: [ventaId, productoId, cantidadVendida, precioVentaPorItem, tipoVenta, costoUnitario],
+        },
+        {
+            sql: `INSERT INTO detalle_venta (venta_id, producto_id, cantidad_vendida, precio_venta, tipo_venta)
+                  VALUES ($1, $2, $3, $4, $5)`,
+            params: [ventaId, productoId, cantidadVendida, precioVentaPorItem, tipoVenta],
+        },
+    ];
+
+    let useCosto = true;
+    for (let i = 0; i < 3; i += 1) {
+        const attempt = useCosto ? attempts[0] : attempts[1];
+        await client.query('SAVEPOINT dv_ins');
+        try {
+            await client.query(attempt.sql, attempt.params);
+            await client.query('RELEASE SAVEPOINT dv_ins');
+            return;
+        } catch (error) {
+            await client.query('ROLLBACK TO SAVEPOINT dv_ins');
+
+            // Compatibilidad: BD sin migración de costo_unitario (evita bloquear ventas).
+            if (useCosto && error?.code === '42703' && /costo_unitario/i.test(error.message || '')) {
+                useCosto = false;
+                continue;
+            }
+            if (error?.code === '23505' && /detalle_venta_pkey/i.test(error.message || '')) {
+                await syncDetalleVentaSequence(client);
+                continue;
+            }
+            throw error;
+        }
+    }
+
+    const attempt = useCosto ? attempts[0] : attempts[1];
+    await client.query(attempt.sql, attempt.params);
+}
+
 function calcularDetalleVenta(producto, item) {
     const cantidadVendida = Number(item.cantidad_vendida) || 0;
     const tipoVenta = item.tipo_venta;
@@ -213,25 +255,7 @@ router.post('/', async (req, res) => {
         // 3. Insertar cada línea en `detalle_venta` y actualizar el stock una vez por producto
         for (const { item, productoId, precioVentaPorItem, costoUnitario } of itemsCalculados) {
             const cantidadVendida = Number(item.cantidad_vendida);
-
-            try {
-                await client.query(
-                    `INSERT INTO detalle_venta (venta_id, producto_id, cantidad_vendida, precio_venta, tipo_venta, costo_unitario) 
-                     VALUES ($1, $2, $3, $4, $5, $6)`,
-                    [ventaId, productoId, cantidadVendida, precioVentaPorItem, item.tipo_venta, costoUnitario]
-                );
-            } catch (error) {
-                if (error?.code === '23505' && /detalle_venta_pkey/i.test(error.message || '')) {
-                    await syncDetalleVentaSequence(client);
-                    await client.query(
-                        `INSERT INTO detalle_venta (venta_id, producto_id, cantidad_vendida, precio_venta, tipo_venta, costo_unitario) 
-                         VALUES ($1, $2, $3, $4, $5, $6)`,
-                        [ventaId, productoId, cantidadVendida, precioVentaPorItem, item.tipo_venta, costoUnitario]
-                    );
-                } else {
-                    throw error;
-                }
-            }
+            await insertDetalleVenta(client, ventaId, productoId, cantidadVendida, precioVentaPorItem, item.tipo_venta, costoUnitario);
         }
 
         for (const { producto, unidades } of consumoPorProducto.values()) {
