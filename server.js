@@ -24,17 +24,21 @@ async function syncDatabaseSequences() {
     try {
         const client = await db.pool.connect();
         try {
-            const sync = async (table, seq) => {
+            const sync = async (table) => {
+                const seqResult = await client.query('SELECT pg_get_serial_sequence($1, $2) AS seq_name', [table, 'id']);
+                const seqName = seqResult.rows[0]?.seq_name;
+                if (!seqName) return;
+
                 const result = await client.query(`SELECT COALESCE(MAX(id), 0) AS max_id FROM ${table}`);
                 const maxId = parseInt(result.rows[0]?.max_id || '0', 10);
                 if (maxId <= 0) {
-                    await client.query('SELECT setval($1, 1, false)', [seq]);
+                    await client.query('SELECT setval($1, 1, false)', [seqName]);
                 } else {
-                    await client.query('SELECT setval($1, $2, true)', [seq, maxId]);
+                    await client.query('SELECT setval($1, $2, true)', [seqName, maxId]);
                 }
             };
-            await sync('ventas', 'public.ventas_id_seq');
-            await sync('detalle_venta', 'public.detalle_venta_id_seq');
+            await sync('ventas');
+            await sync('detalle_venta');
         } finally {
             client.release();
         }

@@ -4,9 +4,12 @@ const db = require('../db');
 const { requireAdmin } = require('../middleware/roles');
 
 async function syncSequenceByName(client, tableName) {
+    const seqResult = await client.query('SELECT pg_get_serial_sequence($1, $2) AS seq_name', [tableName, 'id']);
+    const sequenceName = seqResult.rows[0]?.seq_name;
+    if (!sequenceName) return;
+
     const maxResult = await client.query(`SELECT COALESCE(MAX(id), 0) AS max_id FROM ${tableName}`);
     const maxId = parseInt(maxResult.rows[0]?.max_id || '0', 10);
-    const sequenceName = `public.${tableName}_id_seq`;
     if (maxId <= 0) {
         await client.query('SELECT setval($1, 1, false)', [sequenceName]);
     } else {
