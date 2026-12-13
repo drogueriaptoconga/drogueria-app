@@ -3,9 +3,9 @@
 Archivo de comunicación entre agentes de IA (y humanos) que trabajan en **Droguería App**.
 Su objetivo es que cualquier agente pueda retomar el trabajo sin reconstruir contexto ni pisar cambios ajenos.
 
-- Guía técnica permanente: [`AGENTS.md`](./AGENTS.md)
+- Guía técnica permanente: [`AGENTS.md`](../AGENTS.md)
 - Este archivo es **histórico y vivo**: no borres entradas anteriores; agrega la tuya al final.
-- Última actualización: **2026-11-08**
+- Última actualización: **2026-12-13**
 
 ---
 
@@ -845,3 +845,25 @@ Copia este bloque al final del archivo y complétalo:
 - El esquema `public` de ese proyecto no tiene tablas de la drogueria; el respaldo de Conga vive en otro proyecto, asi que no se afecto.
 - `scripts/sync-supabase-puerto-millo.bat` probado a mano: codigo 0.
 - Pendiente operativo: la tarea es "Solo interactivo" (requiere sesion de Windows iniciada). El otro PC de Conga debe actualizar su `SUPABASE_DATABASE_URL` si usaba la clave anterior del proyecto `drogueria`.
+
+### 2026-12-13 - Documentación movida a docs/ para el vault de Obsidian
+
+**Objetivo:** sacar la documentación de la raíz (donde convive con 
+ode_modules) para poder enlazarla al vault de Obsidian sin indexar dependencias.
+
+**Cambios:**
+- git mv de BACKUP.md, HANDOFF.md, PUERTO_MILLO.md, REPORTAR_FALLAS.md, SETUP.md y SUPABASE.md a docs/.
+- README.md y AGENTS.md actualizados con las nuevas rutas.
+- El vault C:\Users\capde\vault monta drogueria-app\docs como junction (sin copia).
+- Sin cambios de código, datos ni esquema.
+
+**Comandos ejecutados:**
+- git mv de los seis archivos y git status para verificar.
+- Verificación de enlaces relativos entre los documentos movidos.
+
+**Sin probar:**
+- Nada pendiente: cambio puramente documental.
+
+**Riesgos / notas:**
+- Enlaces externos (issues, mensajes, bookmarks) que apunten a /SETUP.md, /HANDOFF.md, etc. en la raíz quedan obsoletos; usar docs/.
+- README.md y AGENTS.md se mantienen en la raíz por convención de GitHub y de agentes.

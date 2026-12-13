@@ -1,6 +1,6 @@
 # AGENTS.md — Droguería App
 
-Guía operativa para agentes de IA que trabajen en este repositorio. Léela completa antes de tocar código y revisa también [`HANDOFF.md`](./HANDOFF.md), que contiene el estado actual, decisiones y pendientes.
+Guía operativa para agentes de IA que trabajen en este repositorio. Léela completa antes de tocar código y revisa también [`docs/HANDOFF.md`](./docs/HANDOFF.md), que contiene el estado actual, decisiones y pendientes.
 
 > Este documento describe el proyecto **tal como está hoy**. Si cambias arquitectura, rutas o convenciones, actualízalo en el mismo cambio.
 
@@ -59,9 +59,15 @@ drogueria-app/
 ├── package.json                  # Backend
 ├── .env.example                  # Plantilla de variables (sin secretos)
 ├── iniciar-app.bat               # Arranque Windows (mata node.exe)
-├── README.md / BACKUP.md         # Instalación y respaldo manual
+├── README.md                     # Instalación
 ├── AGENTS.md                     # Este archivo
-├── HANDOFF.md                    # Bitácora de relevo entre agentes
+├── docs/                         # Documentación (enlazada al vault de Obsidian)
+│   ├── BACKUP.md
+│   ├── HANDOFF.md                # Bitácora de relevo entre agentes
+│   ├── PUERTO_MILLO.md
+│   ├── REPORTAR_FALLAS.md
+│   ├── SETUP.md
+│   └── SUPABASE.md
 ├── routes/
 │   ├── auth.js                   # login, me, logout, change-password
 │   ├── usuarios.js               # CRUD de vendedores (solo admin)
@@ -369,7 +375,7 @@ Nunca commitees `.env`, dumps ni respaldos. `.gitignore` ya cubre `.env`, `*.sql
 
 ## 11. Reglas para agentes
 
-1. **Lee `AGENTS.md` y `HANDOFF.md` antes de empezar.** Revisa `git status` y no reviertas cambios ajenos.
+1. **Lee `AGENTS.md` y `docs/HANDOFF.md` antes de empezar.** Revisa `git status` y no reviertas cambios ajenos.
 2. **No toques `.env` ni datos reales.** No ejecutes `DROP`, `DELETE` masivos, `pg_restore -c` ni scripts de "fix" sin confirmación humana.
 3. **No renombres `fronted/`** ni cambies el esquema sin migración.
 4. **Mantén el español** en UI, mensajes y documentación.
@@ -377,5 +383,5 @@ Nunca commitees `.env`, dumps ni respaldos. `.gitignore` ya cubre `.env`, `*.sql
 6. **Todo cambio de stock debe ser transaccional** y bloquear la fila (`FOR UPDATE`).
 7. **No agregues dependencias** sin justificarlo (el proyecto es deliberadamente minimalista: Express, pg, dotenv, cors).
 8. **Prueba con `node --check` y los tests relevantes**; reporta qué ejecutaste y qué no.
-9. **Actualiza `HANDOFF.md`** al terminar: qué hiciste, archivos, comandos, riesgos y siguiente paso.
+9. **Actualiza `docs/HANDOFF.md`** al terminar: qué hiciste, archivos, comandos, riesgos y siguiente paso.
 10. **Si algo está ambiguo, pregunta** antes de borrar o sobrescribir trabajo existente.
