@@ -1,0 +1,2 @@
+# Markdown siempre LF: Obsidian normaliza los saltos de linea al abrir.
+*.md text eol=lf
