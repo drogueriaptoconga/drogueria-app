@@ -35,6 +35,8 @@ const useProductosLogic = () => {
 
     const searchRef = useRef(null);
     const searchRequestRef = useRef(0);
+    const latestCodigoRef = useRef('');
+    const codigoCheckIdRef = useRef(0);
 
     // Función para mostrar mensajes globales
     const showGlobalMessage = (message, type = 'success', duration = 5000) => {
@@ -43,6 +45,8 @@ const useProductosLogic = () => {
     };
 
     const resetFormState = () => {
+        codigoCheckIdRef.current += 1;
+        latestCodigoRef.current = '';
         setForm({
             codigo_producto: '', nombre: '', costo_unidad: '', precio_unidad: '', stock_total: '',
             margen_porcentaje: '', stock_minimo_alerta: '', venta_por_unidad_habilitada: false,
@@ -57,7 +61,21 @@ const useProductosLogic = () => {
         setFormMessage(null);
     };
 
-    const fetchProductos = useCallback(async (term = '', expired = false, warning = false) => {
+    // Abre el formulario de creación (opcionalmente con un código escaneado)
+    const openCreateForm = (codigoInicial = '') => {
+        codigoCheckIdRef.current += 1;
+        resetFormState();
+        const codigoLimpio = String(codigoInicial || '').replace(/[\r\n\t]/g, '').trim();
+        if (codigoLimpio) {
+            latestCodigoRef.current = codigoLimpio;
+            setForm(prev => ({ ...prev, codigo_producto: codigoLimpio }));
+        }
+        setSearchTerm('');
+        setShowForm(true);
+    };
+
+    const fetchProductos = useCallback(async (term = '', expired = false, warning = false, options = {}) => {
+        const { showExactModal = true } = options;
         const requestId = ++searchRequestRef.current;
         try {
             setIsLoading(true);
@@ -72,11 +90,11 @@ const useProductosLogic = () => {
             setProductos(fetchedProductos);
             
             // Validar si se buscó exactamente un código y se encontró un solo producto
-            if (term.trim() !== '' && fetchedProductos.length === 1) {
+            if (showExactModal && term.trim() !== '' && fetchedProductos.length === 1) {
                 const foundProduct = fetchedProductos[0];
                 
                 // Verificar si la búsqueda es exactamente el código del producto
-                if (foundProduct.codigo_producto === term.trim()) {
+                if (String(foundProduct.codigo_producto).trim() === term.trim()) {
                     // Mostrar modal para preguntar si quiere editar
                     setProductExistsModal({
                         show: true,
@@ -151,16 +169,21 @@ const useProductosLogic = () => {
         return result;
     }, []);
 
-    const validateCodigoExists = async (codigo) => {
-        if (!codigo || codigo.trim() === '' || isEditing) return false;
+    const validateCodigoExists = async (codigo, options = {}) => {
+        const { allowWhenEditing = false } = options;
+        if (!codigo || codigo.trim() === '' || (isEditing && !allowWhenEditing)) return false;
 
-        const normalizedCode = codigo.trim();
-        const existingProduct = productos.find(p => p.codigo_producto === normalizedCode);
+        const normalizedCode = String(codigo).replace(/[\r\n\t]/g, '').trim();
+        const existingProduct = productos.find(
+            p => String(p.codigo_producto || '').trim() === normalizedCode
+        );
         if (existingProduct) return existingProduct;
 
         try {
             const response = await axios.get(`${API_BASE}/api/productos?search=${encodeURIComponent(normalizedCode)}`);
-            return (response.data || []).find(p => p.codigo_producto === normalizedCode) || false;
+            return (response.data || []).find(
+                p => String(p.codigo_producto || '').trim() === normalizedCode
+            ) || false;
         } catch (error) {
             console.error('Error al validar código de producto:', error);
             return false;
@@ -172,11 +195,12 @@ const useProductosLogic = () => {
         let newForm = { ...form };
 
         if (name === 'codigo_producto') {
+            const codigoLimpio = String(value || '').replace(/[\r\n\t]/g, '');
+            newForm[name] = codigoLimpio;
+            latestCodigoRef.current = codigoLimpio;
             setProductExistsModal({ show: false, product: null, formData: null, context: 'create' });
             setFormMessage(null);
-        }
-
-        if (type === 'checkbox') {
+        } else if (type === 'checkbox') {
             newForm[name] = checked;
             
             if (name === 'venta_exclusiva_sobre' && checked) {
@@ -200,10 +224,14 @@ const useProductosLogic = () => {
     };
 
     const handleCodigoBlur = async (e) => {
-        const codigo = e.target.value.trim();
+        const codigo = String(e.target.value || '').replace(/[\r\n\t]/g, '').trim();
         if (!codigo || isEditing) return;
 
+        const checkId = ++codigoCheckIdRef.current;
         const existingProduct = await validateCodigoExists(codigo);
+        if (checkId !== codigoCheckIdRef.current) return;
+        if (latestCodigoRef.current.replace(/[\r\n\t]/g, '').trim() !== codigo) return;
+
         if (existingProduct) {
             setFormMessage({ type: 'error', text: `El producto con el código "${codigo}" ya existe.` });
             setProductExistsModal({
@@ -213,6 +241,35 @@ const useProductosLogic = () => {
                 context: 'blur'
             });
         }
+    };
+
+    const handleSearchKeyDown = async (e) => {
+        if (e.key !== 'Enter') return;
+
+        e.preventDefault();
+        e.stopPropagation();
+        const term = String(searchTerm || '').replace(/[\r\n\t]/g, '').trim();
+        if (!term) return;
+
+        const existingProduct = await validateCodigoExists(term, { allowWhenEditing: true });
+        if (existingProduct) {
+            setProductExistsModal({
+                show: true,
+                product: existingProduct,
+                formData: null,
+                context: 'search'
+            });
+            return;
+        }
+
+        // Si se escaneó un código numérico que no existe, abrir el formulario con ese código
+        if (/^\d{4,}$/.test(term)) {
+            openCreateForm(term);
+            showGlobalMessage(`No existe un producto con el código "${term}". Completa los datos para crearlo.`, 'info', 6000);
+            return;
+        }
+
+        await fetchProductos(term, showExpired, showWarning);
     };
 
     const handleEdit = useCallback((producto) => {
@@ -386,7 +443,8 @@ const useProductosLogic = () => {
                     : `Producto "${form.nombre}" creado exitosamente`;
                 setFormMessage({ type: 'success', text: response.data.message });
                 showGlobalMessage(successMessage, 'success');
-                await fetchProductos(searchTerm, showExpired, showWarning);
+                setSearchTerm('');
+                await fetchProductos('', showExpired, showWarning, { showExactModal: false });
                 
                 const continueAdding = window.confirm("¡Producto guardado exitosamente! ¿Quieres agregar otro producto?");
                 if (continueAdding) {
@@ -424,16 +482,18 @@ const useProductosLogic = () => {
     // Función principal de submit con validación de producto existente
     const handleSubmit = async (e) => {
         e.preventDefault();
+        codigoCheckIdRef.current += 1;
         
         if (isEditing) {
             await handleSubmitInternal();
             return;
         }
         
-        const existingProduct = await validateCodigoExists(form.codigo_producto);
+        const codigoLimpio = String(form.codigo_producto || '').replace(/[\r\n\t]/g, '').trim();
+        const existingProduct = await validateCodigoExists(codigoLimpio);
         
         if (existingProduct) {
-            setFormMessage({ type: 'error', text: `El producto con el código "${form.codigo_producto}" ya existe.` });
+            setFormMessage({ type: 'error', text: `El producto con el código "${codigoLimpio}" ya existe.` });
             setProductExistsModal({
                 show: true,
                 product: existingProduct,
@@ -447,6 +507,8 @@ const useProductosLogic = () => {
 
     const handleClear = () => {
         searchRequestRef.current += 1;
+        codigoCheckIdRef.current += 1;
+        latestCodigoRef.current = '';
         setProductExistsModal({ show: false, product: null, formData: null, context: 'create' });
         resetFormState();
         setShowForm(false);
@@ -466,6 +528,7 @@ const useProductosLogic = () => {
                 setSearchTerm('');
                 if (searchRef.current) searchRef.current.focus();
             } else if (modalContext === 'create' || modalContext === 'blur') {
+                latestCodigoRef.current = '';
                 setForm(prev => ({
                     ...prev,
                     codigo_producto: ''
@@ -515,6 +578,8 @@ const useProductosLogic = () => {
         handleDelete,
         handleClear,
         resetFormState,
+        openCreateForm,
+        handleSearchKeyDown,
         searchRef,
         isLoading,
         globalMessage,

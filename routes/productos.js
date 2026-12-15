@@ -252,7 +252,7 @@ router.get('/:id', async (req, res) => {
 // RUTA 3: Crear producto
 // =============================================
 router.post('/', requireAdmin, async (req, res) => {
-    const { 
+    const {
         codigo_producto, nombre, costo_unidad, precio_unidad, stock_total,
         margen_porcentaje, stock_minimo_alerta, venta_por_unidad_habilitada,
         vender_por_sobre, unidades_por_sobre, precio_por_sobre,
@@ -262,17 +262,20 @@ router.post('/', requireAdmin, async (req, res) => {
         venta_exclusiva_caja, cantidad_solo_caja, precio_solo_caja,
         allowOverwrite = false
     } = req.body;
+    const codigoProductoNormalizado = typeof codigo_producto === 'string'
+        ? codigo_producto.replace(/[\r\n\t]/g, '').trim()
+        : codigo_producto;
     const auditUser = getAuditUser(req);
 
     // Validaciones básicas
-    if (!codigo_producto || !nombre || costo_unidad === undefined || stock_total === undefined) {
+    if (!codigoProductoNormalizado || !nombre || costo_unidad === undefined || stock_total === undefined) {
         return res.status(400).json({ error: 'Faltan campos obligatorios' });
     }
 
     try {
         const existingResult = await db.query(
             'SELECT id, codigo_producto FROM productos WHERE codigo_producto = $1',
-            [codigo_producto]
+            [codigoProductoNormalizado]
         );
         const existingProduct = existingResult.rows[0];
         const conflictDecision = resolveProductConflict(existingProduct, allowOverwrite);
@@ -308,7 +311,7 @@ router.post('/', requireAdmin, async (req, res) => {
         }
 
         const values = [
-            codigo_producto, nombre, costo_unidad, precio_unidad, stock_total,
+            codigoProductoNormalizado, nombre, costo_unidad, precio_unidad, stock_total,
             m_unidad || null, stock_minimo_alerta || null,
             venta_por_unidad_habilitada || false,
             vender_por_sobre || false, unidades_por_sobre || null, precio_por_sobre || null,
@@ -404,9 +407,12 @@ router.put('/:id', requireAdmin, async (req, res) => {
         venta_exclusiva_sobre, cantidad_solo_sobre, precio_solo_sobre,
         venta_exclusiva_caja, cantidad_solo_caja, precio_solo_caja
     } = req.body;
+    const codigoProductoNormalizado = typeof codigo_producto === 'string'
+        ? codigo_producto.replace(/[\r\n\t]/g, '').trim()
+        : codigo_producto;
     const auditUser = getAuditUser(req);
     
-    if (!codigo_producto || !nombre || costo_unidad === undefined || stock_total === undefined) {
+    if (!codigoProductoNormalizado || !nombre || costo_unidad === undefined || stock_total === undefined) {
         return res.status(400).json({ error: 'Faltan campos obligatorios' });
     }
 
@@ -414,7 +420,7 @@ router.put('/:id', requireAdmin, async (req, res) => {
         // Verificar si el código ya existe en otro producto
         const existingResult = await db.query(
             'SELECT id FROM productos WHERE codigo_producto = $1 AND id != $2', 
-            [codigo_producto, id]
+            [codigoProductoNormalizado, id]
         );
         
         if (existingResult.rows.length > 0) {
@@ -463,7 +469,7 @@ router.put('/:id', requireAdmin, async (req, res) => {
 
         await db.query(query, 
             [
-                codigo_producto, nombre, costo_unidad, precio_unidad, stock_total,
+                codigoProductoNormalizado, nombre, costo_unidad, precio_unidad, stock_total,
                 m_unidad || null, stock_minimo_alerta || null,
                 venta_por_unidad_habilitada || false,
                 vender_por_sobre || false, unidades_por_sobre || null, precio_por_sobre || null,

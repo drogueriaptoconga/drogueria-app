@@ -9,7 +9,8 @@ const SearchFilters = ({
     setShowExpired,
     showWarning,
     setShowWarning,
-    searchRef
+    searchRef,
+    handleSearchKeyDown
 }) => {
     return (
         <>
@@ -19,6 +20,9 @@ const SearchFilters = ({
                     placeholder="Buscar por nombre o código..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
+                    onKeyDown={handleSearchKeyDown}
+                    autoComplete="off"
+                    spellCheck={false}
                     ref={searchRef}
                 />
             </div>

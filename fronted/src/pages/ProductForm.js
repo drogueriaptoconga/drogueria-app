@@ -1,10 +1,36 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { formatDateForInput } from './productUtils';
 
 const ProductForm = ({ form, isEditing, formMessage, handleChange, handleSubmit, handleClear, isLoading, handleCodigoBlur }) => {
     // Determinar el modo actual basado en las selecciones
     const isExclusiveMode = form.venta_exclusiva_sobre || form.venta_exclusiva_caja;
     const isNormalMode = form.venta_por_unidad_habilitada || form.vender_por_sobre || form.vender_por_caja;
+    const codigoInputRef = useRef(null);
+    const nombreInputRef = useRef(null);
+
+    // Al abrir "Crear Nuevo Producto" enfocar el código para poder escanear con el lector.
+    // Si el código ya viene precargado desde la búsqueda, continuar en el nombre.
+    useEffect(() => {
+        if (isEditing) return;
+        if (String(form.codigo_producto || '').trim() !== '') {
+            if (nombreInputRef.current) nombreInputRef.current.focus();
+        } else if (codigoInputRef.current) {
+            codigoInputRef.current.focus();
+        }
+        // Solo al abrir el formulario o cambiar entre edición/creación.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isEditing]);
+
+    const handleCodigoKeyDown = (e) => {
+        if (e.key !== 'Enter') return;
+        // Muchos lectores de código de barras terminan con Enter.
+        // No enviar el formulario todavía: pasar al nombre (el blur valida duplicados).
+        e.preventDefault();
+        e.stopPropagation();
+        if (nombreInputRef.current) {
+            nombreInputRef.current.focus();
+        }
+    };
 
     return (
         <div className="form-overlay">
@@ -39,27 +65,33 @@ const ProductForm = ({ form, isEditing, formMessage, handleChange, handleSubmit,
                                 <label htmlFor="codigo_producto">Código del Producto:</label>
                                 <input 
                                     id="codigo_producto" 
+                                    ref={codigoInputRef}
                                     type="text" 
                                     name="codigo_producto" 
                                     value={form.codigo_producto} 
                                     onChange={handleChange} 
                                     onBlur={handleCodigoBlur} 
+                                    onKeyDown={handleCodigoKeyDown}
+                                    autoComplete="off"
+                                    spellCheck={false}
                                     required 
                                     disabled={isLoading}
                                     placeholder="Ej: 123456789"
                                 />
                                 <small className="field-hint">
-                                    Al salir del campo, se verificará si ya existe
+                                    Escanea con el lector o escribe el código; al salir se verifica si ya existe
                                 </small>
                             </div>
                             <div className="form-field">
                                 <label htmlFor="nombre">Nombre del Producto:</label>
                                 <input 
                                     id="nombre" 
+                                    ref={nombreInputRef}
                                     type="text" 
                                     name="nombre" 
                                     value={form.nombre} 
                                     onChange={handleChange} 
+                                    autoComplete="off"
                                     required 
                                     disabled={isLoading}
                                     placeholder="Ej: Arroz Integral"

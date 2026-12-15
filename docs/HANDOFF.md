@@ -902,3 +902,33 @@ ode_modules) para poder enlazarla al vault de Obsidian sin indexar dependencias.
 - No hay control de pagos (cobrado/pendiente); solo totales.
 - El destino se extrae de `observaciones` (`Destino:...`), formato que ya usa el modulo.
 - No requiere migracion de base de datos.
+
+### 2026-12-15 - Productos: lector de codigo de barras y conflicto al crear producto nuevo
+
+**Objetivo:** corregir el cruce al crear un producto nuevo y dejar funcionando el escaneo con lector de codigo de barras (pistola).
+
+**Diagnostico:**
+- En la base local `drogueria_app` se consulto `productos` por `77020580455` y no existe ningun registro con ese codigo (tampoco en `drogueria_conga`).
+- El formulario de "Crear Nuevo Producto" no enfocaba el campo codigo al abrirse, por lo que el lector (que escribe como teclado y termina con Enter) podia enviar el formulario antes de tiempo o escribir en otro elemento.
+- Al guardar un producto nuevo se refrescaba la lista con el `searchTerm` anterior; si ese termino coincidia con un codigo, se abria el modal "Producto Ya Existe" con datos viejos.
+- `handleCodigoBlur` podia mostrar un modal de duplicado con una respuesta atrasada si el codigo cambiaba mientras se validaba.
+
+**Cambios:**
+- `fronted/src/pages/ProductForm.js`: el campo codigo recibe foco al abrir el formulario de creacion; si el codigo viene precargado, el foco pasa a nombre. Enter en el campo codigo ya no envia el formulario: pasa al campo nombre (el `onBlur` valida el duplicado). Campos de codigo/nombre con `autoComplete="off"` y sin correccion ortografica.
+- `fronted/src/pages/useProductosLogic.js`: se limpian saltos de linea/tabuladores del codigo; validacion de duplicado ignora respuestas atrasadas; `fetchProductos` puede refrescar sin abrir el modal de existente; tras crear un producto se limpia la busqueda y se refresca sin disparar el modal; nueva funcion `openCreateForm(codigoInicial)` y `handleSearchKeyDown`: Enter en la busqueda con un codigo existente abre el modal de producto existente y con un codigo numerico nuevo abre el formulario precargado con ese codigo.
+- `fronted/src/pages/Productos.js` y `SearchFilters.js`: usan `openCreateForm` y manejan Enter en la busqueda.
+- `routes/productos.js`: al crear/actualizar se normaliza `codigo_producto` (sin `\r`, `\n`, `\t` y con `trim`) para evitar duplicados por espacios invisibles.
+
+**Comandos ejecutados:**
+- `node --check routes/productos.js` -> OK.
+- `node --test test` -> 39/39 OK.
+- `npm test -- --watchAll=false` en `fronted` -> 7/7 tests OK; `App.test.js` sigue fallando por `react-router/dom` (preexistente, no relacionado).
+- `npm run build` en `fronted` -> OK (solo warning preexistente de `sanitizeFormData` sin usar).
+- Prueba real en navegador local con admin: crear producto precargando/escaneando `77020580455` (luego eliminado de la BD local), foco automatico, Enter en codigo pasa a nombre sin enviar, codigo existente abre el modal con el producto correcto, Enter en busqueda con codigo nuevo abre el formulario precargado, y tras guardar ya no aparece el modal viejo.
+
+**Sin probar:**
+- Lector de codigo de barras fisico y base real del PC de Millo (la base local no contiene `77020580455`; si alla aparece como existente, revisar el producto en la lista o el modal para ver su nombre).
+
+**Riesgos / notas:**
+- Si en la PC de Millo el codigo `77020580455` ya existe de verdad en su BD local, el aviso de duplicado es correcto y el modal permite editarlo; si no deberia existir, hay que borrar/editar ese producto en esa base.
+- No requiere migracion de base de datos.

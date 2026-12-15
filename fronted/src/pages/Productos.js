@@ -29,7 +29,8 @@ const Productos = () => {
         handleEdit,
         handleDelete,
         handleClear,
-        resetFormState,
+        openCreateForm,
+        handleSearchKeyDown,
         searchRef,
         isLoading,
         globalMessage,
@@ -77,8 +78,11 @@ const Productos = () => {
                 <button 
                     onClick={() => {
                         closeModal();
-                        setShowForm(!showForm);
-                        if (!showForm) resetFormState();
+                        if (showForm) {
+                            setShowForm(false);
+                        } else {
+                            openCreateForm();
+                        }
                     }}
                     disabled={isLoading}
                 >
@@ -109,6 +113,7 @@ const Productos = () => {
                 showWarning={showWarning}
                 setShowWarning={setShowWarning}
                 searchRef={searchRef}
+                handleSearchKeyDown={handleSearchKeyDown}
                 isLoading={isLoading}
             />
 
