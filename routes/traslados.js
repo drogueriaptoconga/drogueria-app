@@ -277,7 +277,10 @@ router.get('/estadisticas', requireSellerOrAdmin, async (req, res) => {
     const { fecha_desde, fecha_hasta } = req.query;
 
     const params = [];
-    const conditions = ["observaciones ILIKE 'TRASLADO%'"];
+    const conditions = [
+        "observaciones ILIKE 'TRASLADO%'",
+        'COALESCE(anulado, false) = false',
+    ];
     let paramCount = 1;
 
     if (fecha_desde) {
@@ -301,6 +304,19 @@ router.get('/estadisticas', requireSellerOrAdmin, async (req, res) => {
         `FROM entradas_stock ` +
         `WHERE ${conditions.join(' AND ')}`;
 
+    // Resumen por punto de destino para saber cuanto debe cada punto.
+    // El destino se guarda dentro de observaciones: TRASLADO|Origen:X|Destino:Y
+    const porDestinoQuery =
+        `SELECT ` +
+        `COALESCE(NULLIF(TRIM(substring(observaciones from 'Destino:([^|]*)')), ''), 'Sin especificar') AS punto_destino, ` +
+        `COUNT(*) AS total_traslados, ` +
+        `SUM(ABS(cantidad_entrada)) AS total_unidades, ` +
+        `SUM(ABS(cantidad_entrada * costo_unidad_entrada)) AS total_valor ` +
+        `FROM entradas_stock ` +
+        `WHERE ${conditions.join(' AND ')} ` +
+        `GROUP BY 1 ` +
+        `ORDER BY total_valor DESC, punto_destino ASC`;
+
     try {
         const result = await db.query(query, params);
         const row = result.rows[0] || {};
@@ -313,6 +329,14 @@ router.get('/estadisticas', requireSellerOrAdmin, async (req, res) => {
 
         if (req.user.role === 'admin') {
             payload.total_valor_trasladado = parseFloat(row.total_valor_trasladado) || 0;
+
+            const porDestino = await db.query(porDestinoQuery, params);
+            payload.por_destino = porDestino.rows.map((destino) => ({
+                punto_destino: destino.punto_destino,
+                total_traslados: parseInt(destino.total_traslados) || 0,
+                total_unidades: parseInt(destino.total_unidades) || 0,
+                total_valor: parseFloat(destino.total_valor) || 0,
+            }));
         }
 
         res.json(payload);

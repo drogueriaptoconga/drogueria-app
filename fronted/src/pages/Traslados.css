@@ -359,6 +359,41 @@
   color: #0f172a;
 }
 
+.resumen-destinos {
+  max-width: 1200px;
+  margin: 0 auto 24px;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08);
+  padding: 20px;
+}
+
+.resumen-destinos h2 {
+  margin: 0 0 6px;
+  color: #0f172a;
+}
+
+.resumen-ayuda {
+  margin: 0 0 14px;
+  color: #64748b;
+  font-size: 0.9rem;
+}
+
+.resumen-destinos table {
+  min-width: 640px;
+}
+
+.resumen-destinos tfoot td {
+  background: #f8fafc;
+  border-top: 2px solid #e2e8f0;
+}
+
+.valor-destino {
+  font-weight: 700;
+  color: #b45309;
+  white-space: nowrap;
+}
+
 .filtros-historial {
   display: flex;
   gap: 16px;

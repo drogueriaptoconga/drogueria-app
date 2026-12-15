@@ -882,3 +882,23 @@ ode_modules) para poder enlazarla al vault de Obsidian sin indexar dependencias.
 **Riesgos / notas:**
 - En otras PCs basta hacer `git pull` y reiniciar la app; no hace falta editar `.env`.
 - `PG_DUMP_PATH` sigue teniendo prioridad si se define manualmente.
+### 2026-12-14 - Traslados: total a cobrar por punto de destino
+
+**Objetivo:** que el admin vea, al final del dia, cuanto debe cada punto de destino por los traslados (calculado a costo).
+
+**Cambios:**
+- `routes/traslados.js`: `GET /api/traslados/estadisticas` excluye traslados anulados de todos los totales y agrega `por_destino` (solo admin): destino, envios, unidades y valor.
+- `fronted/src/pages/Traslados.js`: tarjeta "Total a cobrar" y nueva tabla "Total a cobrar por punto de destino" con total del rango.
+- `fronted/src/pages/Traslados.css`: estilos del resumen.
+- El valor sigue calculandose con el costo del producto (`cantidad x costo_unidad`).
+
+**Comandos ejecutados:**
+- `node --check routes/traslados.js`.
+- `node --test test/traslados.test.js`: 9/9 OK.
+- Prueba SQL con filas de ejemplo (incluye una anulada): agrupo bien y descarto la anulada.
+- Prueba real en la UI: traslado de 1 unidad (27.000) visible; luego anulado y eliminado, con stock restaurado.
+
+**Riesgos / notas:**
+- No hay control de pagos (cobrado/pendiente); solo totales.
+- El destino se extrae de `observaciones` (`Destino:...`), formato que ya usa el modulo.
+- No requiere migracion de base de datos.

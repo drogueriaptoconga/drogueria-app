@@ -233,11 +233,50 @@ const Traslados = () => {
                 </div>
                 {isAdmin && (
                     <div className="estadistica-card valor-card">
-                        <h3>Valor Trasladado</h3>
+                        <h3>Total a cobrar</h3>
                         <span className="numero">{formatCurrency(estadisticas.total_valor_trasladado)}</span>
                     </div>
                 )}
             </div>
+
+            {isAdmin && Array.isArray(estadisticas.por_destino) && estadisticas.por_destino.length > 0 && (
+                <div className="resumen-destinos">
+                    <h2>💰 Total a cobrar por punto de destino</h2>
+                    <p className="resumen-ayuda">
+                        Calculado con el costo del producto. No incluye traslados anulados.
+                    </p>
+                    <div className="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Punto de destino</th>
+                                    <th>Envíos</th>
+                                    <th>Unidades</th>
+                                    <th>Valor a cobrar</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {estadisticas.por_destino.map((destino) => (
+                                    <tr key={destino.punto_destino}>
+                                        <td>{destino.punto_destino}</td>
+                                        <td>{destino.total_traslados}</td>
+                                        <td>{destino.total_unidades}</td>
+                                        <td className="valor-destino">{formatCurrency(destino.total_valor)}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                            <tfoot>
+                                <tr>
+                                    <td colSpan={3}><strong>Total del rango</strong></td>
+                                    <td className="valor-destino">
+                                        <strong>{formatCurrency(estadisticas.total_valor_trasladado)}</strong>
+                                    </td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            )}
 
             <div className="search-container">
                 <input
