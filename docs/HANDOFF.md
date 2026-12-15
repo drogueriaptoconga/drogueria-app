@@ -970,3 +970,8 @@ ode_modules) para poder enlazarla al vault de Obsidian sin indexar dependencias.
 - No requiere migracion de base de datos.
 
 **Siguiente paso:** en el PC de Millo ejecutar `ACTUALIZAR-DESDE-GIT.bat`, probar una venta `Solo Caja` y corregir "Sobres por Caja" en los productos exclusivos por caja que ya existan.
+
+**Ajuste posterior (misma fecha):** el dueno aclaro que en la seccion de caja el campo debe pedir directamente la cantidad de sobres y que el stock de las secciones exclusivas debe poder editarse, no quedar fijo al stock de arriba.
+- `fronted/src/pages/ProductForm.js`: en Venta Exclusiva por Caja el primer campo ahora es **"¿Cuantos sobres trae la caja?"** (obligatorio) y se agrego **"Stock en Sobres"** editable. En Venta Exclusiva por Sobre el stock tambien es editable. Los tres campos de stock comparten `stock_total` y se sincronizan entre si.
+- Verificado en la UI local: editar el stock desde la seccion de caja actualiza el stock principal y la seccion de sobre; el formulario guarda con ambos modos activos y el margen de caja usa los sobres indicados (2 sobres: 28.57%, no 64.29%).
+- Si en Millo se siguen viendo los textos viejos ("Stock Disponible (Cajas)" y "Cada caja = 1 unidad"), la actualizacion no se aplico o el navegador tiene cache: ejecutar `ACTUALIZAR-DESDE-GIT.bat` y recargar con Ctrl+F5.

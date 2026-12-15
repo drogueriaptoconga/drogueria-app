@@ -345,15 +345,19 @@ const ProductForm = ({ form, isEditing, formMessage, handleChange, handleSubmit,
                                     <div className="exclusive-fields">
                                         <div className="form-field-row">
                                             <div className="form-field">
-                                                <label>Stock Disponible (Sobres):</label>
+                                                <label htmlFor="stock_total_exclusivo_sobre">Stock Disponible (Sobres):</label>
                                                 <input 
-                                                    type="text" 
-                                                    value={form.stock_total || ''} 
-                                                    readOnly 
-                                                    className="readonly-field"
+                                                    id="stock_total_exclusivo_sobre"
+                                                    type="number" 
+                                                    min="0"
+                                                    name="stock_total" 
+                                                    value={form.stock_total} 
+                                                    onChange={handleChange} 
+                                                    disabled={isLoading}
+                                                    placeholder="Ej: 100"
                                                 />
                                                 <small className="field-hint">
-                                                    Cada sobre = 1 unidad de stock
+                                                    1 sobre = 1 unidad. Se sincroniza con el Stock Actual.
                                                 </small>
                                             </div>
                                             <div className="form-field">
@@ -405,19 +409,7 @@ const ProductForm = ({ form, isEditing, formMessage, handleChange, handleSubmit,
                                     <div className="exclusive-fields">
                                         <div className="form-field-row">
                                             <div className="form-field">
-                                                <label>Stock Disponible (Sobres):</label>
-                                                <input 
-                                                    type="text" 
-                                                    value={form.stock_total || ''} 
-                                                    readOnly 
-                                                    className="readonly-field"
-                                                />
-                                                <small className="field-hint">
-                                                    El stock se maneja en sobres/unidades
-                                                </small>
-                                            </div>
-                                            <div className="form-field">
-                                                <label htmlFor="cantidad_solo_caja">Sobres por Caja:</label>
+                                                <label htmlFor="cantidad_solo_caja">¿Cuántos sobres trae la caja?:</label>
                                                 <input 
                                                     id="cantidad_solo_caja" 
                                                     type="number" 
@@ -431,7 +423,23 @@ const ProductForm = ({ form, isEditing, formMessage, handleChange, handleSubmit,
                                                     placeholder="Ej: 10"
                                                 />
                                                 <small className="field-hint">
-                                                    ¿Cuántos sobres trae la caja? Se usan para descontar el stock y calcular la ganancia.
+                                                    Obligatorio. Se usa para descontar el stock al vender una caja y calcular la ganancia.
+                                                </small>
+                                            </div>
+                                            <div className="form-field">
+                                                <label htmlFor="stock_total_exclusivo_caja">Stock en Sobres:</label>
+                                                <input 
+                                                    id="stock_total_exclusivo_caja"
+                                                    type="number" 
+                                                    min="0"
+                                                    name="stock_total" 
+                                                    value={form.stock_total} 
+                                                    onChange={handleChange} 
+                                                    disabled={isLoading}
+                                                    placeholder="Ej: 100"
+                                                />
+                                                <small className="field-hint">
+                                                    Stock actual en sobres; se sincroniza con el Stock Actual.
                                                 </small>
                                             </div>
                                             <div className="form-field">
