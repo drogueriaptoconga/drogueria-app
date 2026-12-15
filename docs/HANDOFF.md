@@ -867,3 +867,18 @@ ode_modules) para poder enlazarla al vault de Obsidian sin indexar dependencias.
 **Riesgos / notas:**
 - Enlaces externos (issues, mensajes, bookmarks) que apunten a /SETUP.md, /HANDOFF.md, etc. en la raíz quedan obsoletos; usar docs/.
 - README.md y AGENTS.md se mantienen en la raíz por convención de GitHub y de agentes.
+### 2026-12-14 - Respaldo: pg_dump fuera del PATH
+
+**Objetivo:** corregir `spawn pg_dump ENOENT` al generar el respaldo en el PC de Millo.
+
+**Cambios:**
+- `routes/backup.js`: si `PG_DUMP_PATH` no esta definido, busca `pg_dump.exe` en `C:\Program Files\PostgreSQL\*\bin` (y en `Program Files (x86)`), eligiendo la version mas alta. Si no encuentra nada, mantiene el comportamiento anterior (`pg_dump` del PATH).
+- No cambia el endpoint ni el formato del `.dump`.
+
+**Comandos ejecutados:**
+- `node --check routes/backup.js`.
+- Prueba real con el backend arrancado con un PATH sin PostgreSQL: `GET /api/backup` respondio 200 y genero un dump valido (139 KB, 7 tablas).
+
+**Riesgos / notas:**
+- En otras PCs basta hacer `git pull` y reiniciar la app; no hace falta editar `.env`.
+- `PG_DUMP_PATH` sigue teniendo prioridad si se define manualmente.

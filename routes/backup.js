@@ -1,8 +1,45 @@
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
 const { spawn } = require('child_process');
 const { requireAdmin } = require('../middleware/roles');
 
 const router = express.Router();
+
+// En Windows, si el "bin" de PostgreSQL no esta en el PATH del proceso que
+// arranco la app, spawn('pg_dump') falla con ENOENT. Buscamos el ejecutable en
+// las instalaciones habituales para que el respaldo funcione igual.
+function findPgDump() {
+    if (process.env.PG_DUMP_PATH) {
+        return process.env.PG_DUMP_PATH;
+    }
+
+    if (process.platform === 'win32') {
+        const roots = [process.env.ProgramFiles, process.env['ProgramFiles(x86)']].filter(Boolean);
+        const candidates = [];
+        for (const root of roots) {
+            const pgRoot = path.join(root, 'PostgreSQL');
+            let versions = [];
+            try {
+                versions = fs.readdirSync(pgRoot);
+            } catch (error) {
+                continue;
+            }
+            for (const version of versions) {
+                const candidate = path.join(pgRoot, version, 'bin', 'pg_dump.exe');
+                if (fs.existsSync(candidate)) {
+                    candidates.push({ path: candidate, version });
+                }
+            }
+        }
+        if (candidates.length) {
+            candidates.sort((a, b) => b.version.localeCompare(a.version, undefined, { numeric: true }));
+            return candidates[0].path;
+        }
+    }
+
+    return 'pg_dump';
+}
 
 function getDatabaseConfig() {
     if (process.env.DATABASE_URL) {
@@ -46,7 +83,8 @@ router.get('/', requireAdmin, (req, res) => {
     else delete env.PGSSLMODE;
 
     const filename = `drogueria_backup_${new Date().toISOString().replace(/[:.]/g, '-')}.dump`;
-    const dump = spawn(process.env.PG_DUMP_PATH || 'pg_dump', [
+    const pgDump = findPgDump();
+    const dump = spawn(pgDump, [
         '--format=custom',
         '--no-owner',
         '--no-privileges',
