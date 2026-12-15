@@ -19,8 +19,10 @@ function getCostoPorUnidadVenta(producto, tipoVenta) {
             return costoUnidad * (Number(producto?.unidades_por_caja) || 0);
         case 'Solo Sobre':
             return costoUnidad;
-        case 'Solo Caja':
-            return costoUnidad;
+        case 'Solo Caja': {
+            const sobresPorCaja = Number(producto?.cantidad_solo_caja) || 1;
+            return costoUnidad * sobresPorCaja;
+        }
         default:
             return costoUnidad;
     }
@@ -131,7 +133,7 @@ router.get('/ventas_detallado', denyIfAsesor, async (req, res) => {
                 WHEN 'Sobre' THEN CASE WHEN COALESCE(p.venta_exclusiva_sobre, false) THEN COALESCE(p.costo_unidad, 0) ELSE COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_sobre, 0) END
                 WHEN 'Caja' THEN CASE WHEN COALESCE(p.venta_exclusiva_caja, false) THEN COALESCE(p.costo_unidad, 0) ELSE COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_caja, 0) END
                 WHEN 'Solo Sobre' THEN COALESCE(p.costo_unidad, 0)
-                WHEN 'Solo Caja' THEN COALESCE(p.costo_unidad, 0)
+                WHEN 'Solo Caja' THEN COALESCE(p.costo_unidad, 0) * COALESCE(NULLIF(p.cantidad_solo_caja, 0), 1)
                 ELSE COALESCE(p.costo_unidad, 0)
             END) AS costo_por_unidad_venta,
             GREATEST(0, (dv.precio_venta - COALESCE(dv.costo_unitario, CASE dv.tipo_venta
@@ -139,7 +141,7 @@ router.get('/ventas_detallado', denyIfAsesor, async (req, res) => {
                 WHEN 'Sobre' THEN CASE WHEN COALESCE(p.venta_exclusiva_sobre, false) THEN COALESCE(p.costo_unidad, 0) ELSE COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_sobre, 0) END
                 WHEN 'Caja' THEN CASE WHEN COALESCE(p.venta_exclusiva_caja, false) THEN COALESCE(p.costo_unidad, 0) ELSE COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_caja, 0) END
                 WHEN 'Solo Sobre' THEN COALESCE(p.costo_unidad, 0)
-                WHEN 'Solo Caja' THEN COALESCE(p.costo_unidad, 0)
+                WHEN 'Solo Caja' THEN COALESCE(p.costo_unidad, 0) * COALESCE(NULLIF(p.cantidad_solo_caja, 0), 1)
                 ELSE COALESCE(p.costo_unidad, 0)
             END)) * dv.cantidad_vendida) AS ganancia_linea
         FROM ventas AS v
@@ -162,7 +164,7 @@ router.get('/ventas_detallado', denyIfAsesor, async (req, res) => {
             WHEN 'Sobre' THEN CASE WHEN COALESCE(p.venta_exclusiva_sobre, false) THEN COALESCE(p.costo_unidad, 0) ELSE COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_sobre, 0) END
             WHEN 'Caja' THEN CASE WHEN COALESCE(p.venta_exclusiva_caja, false) THEN COALESCE(p.costo_unidad, 0) ELSE COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_caja, 0) END
             WHEN 'Solo Sobre' THEN COALESCE(p.costo_unidad, 0)
-            WHEN 'Solo Caja' THEN COALESCE(p.costo_unidad, 0)
+            WHEN 'Solo Caja' THEN COALESCE(p.costo_unidad, 0) * COALESCE(NULLIF(p.cantidad_solo_caja, 0), 1)
             ELSE COALESCE(p.costo_unidad, 0)
         END)) * dv.cantidad_vendida)) AS total_ganancia
         FROM ventas v

@@ -161,7 +161,11 @@ const useProductosLogic = () => {
         }
 
         if (result.venta_exclusiva_caja) {
-            result.margen_solo_caja = calcAndFormatMargin(result.costo_unidad, result.precio_solo_caja);
+            const sobresPorCaja = parseInt(result.cantidad_solo_caja, 10) || 0;
+            const costoPorCaja = (parseFloat(result.costo_unidad) || 0) * sobresPorCaja;
+            result.margen_solo_caja = sobresPorCaja > 0
+                ? calcAndFormatMargin(costoPorCaja, result.precio_solo_caja)
+                : '';
         } else {
             result.margen_solo_caja = '';
         }
@@ -293,11 +297,11 @@ const useProductosLogic = () => {
             fecha_vencimiento: producto.fecha_vencimiento || '',
             dias_alerta_vencimiento: producto.dias_alerta_vencimiento || '',
             venta_exclusiva_sobre: !!producto.venta_exclusiva_sobre,
-            cantidad_solo_sobre: producto.cantidad_solo_sobre || producto.stock_total || '',
+            cantidad_solo_sobre: producto.cantidad_solo_sobre || 1,
             precio_solo_sobre: producto.precio_solo_sobre || '',
             margen_solo_sobre: producto.margen_solo_sobre || '',
             venta_exclusiva_caja: !!producto.venta_exclusiva_caja,
-            cantidad_solo_caja: producto.cantidad_solo_caja || producto.stock_total || '',
+            cantidad_solo_caja: producto.cantidad_solo_caja || '',
             precio_solo_caja: producto.precio_solo_caja || '',
             margen_solo_caja: producto.margen_solo_caja || ''
         };
@@ -374,8 +378,18 @@ const useProductosLogic = () => {
             return;
         }
 
+        if (form.vender_por_sobre && (!form.unidades_por_sobre || parseInt(form.unidades_por_sobre, 10) <= 0)) {
+            setFormMessage({ type: 'error', text: 'Debes indicar cuántas unidades trae el sobre.' });
+            return;
+        }
+
         if (form.vender_por_caja && (!form.precio_por_caja || parseFloat(form.precio_por_caja) <= 0)) {
             setFormMessage({ type: 'error', text: 'Debes ingresar un precio válido para venta por caja.' });
+            return;
+        }
+
+        if (form.vender_por_caja && (!form.unidades_por_caja || parseInt(form.unidades_por_caja, 10) <= 0)) {
+            setFormMessage({ type: 'error', text: 'Debes indicar cuántos sobres trae la caja.' });
             return;
         }
 
@@ -386,6 +400,11 @@ const useProductosLogic = () => {
 
         if (form.venta_exclusiva_caja && (!form.precio_solo_caja || parseFloat(form.precio_solo_caja) <= 0)) {
             setFormMessage({ type: 'error', text: 'Debes ingresar un precio válido para "Venta Exclusiva por Caja".' });
+            return;
+        }
+
+        if (form.venta_exclusiva_caja && (!form.cantidad_solo_caja || parseInt(form.cantidad_solo_caja, 10) <= 0)) {
+            setFormMessage({ type: 'error', text: 'Debes indicar cuántos sobres trae la caja para la "Venta Exclusiva por Caja".' });
             return;
         }
 
@@ -414,11 +433,11 @@ const useProductosLogic = () => {
                 fecha_vencimiento: form.fecha_vencimiento || null,
                 dias_alerta_vencimiento: form.dias_alerta_vencimiento ? parseInt(form.dias_alerta_vencimiento) : null,
                 venta_exclusiva_sobre: !!form.venta_exclusiva_sobre,
-                cantidad_solo_sobre: form.cantidad_solo_sobre ? parseInt(form.cantidad_solo_sobre) : (parseInt(form.stock_total) || 0),
+                cantidad_solo_sobre: form.venta_exclusiva_sobre ? 1 : null,
                 precio_solo_sobre: form.precio_solo_sobre ? parseFloat(form.precio_solo_sobre) : null,
                 margen_solo_sobre: form.margen_solo_sobre ? parseFloat(form.margen_solo_sobre) : null,
                 venta_exclusiva_caja: !!form.venta_exclusiva_caja,
-                cantidad_solo_caja: form.cantidad_solo_caja ? parseInt(form.cantidad_solo_caja) : (parseInt(form.stock_total) || 0),
+                cantidad_solo_caja: form.venta_exclusiva_caja ? (parseInt(form.cantidad_solo_caja, 10) || 0) : null,
                 precio_solo_caja: form.precio_solo_caja ? parseFloat(form.precio_solo_caja) : null,
                 margen_solo_caja: form.margen_solo_caja ? parseFloat(form.margen_solo_caja) : null
             };

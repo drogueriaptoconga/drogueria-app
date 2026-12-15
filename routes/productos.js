@@ -265,11 +265,16 @@ router.post('/', requireAdmin, async (req, res) => {
     const codigoProductoNormalizado = typeof codigo_producto === 'string'
         ? codigo_producto.replace(/[\r\n\t]/g, '').trim()
         : codigo_producto;
+    const cantidadSoloCajaNum = parseInt(cantidad_solo_caja, 10);
     const auditUser = getAuditUser(req);
 
     // Validaciones básicas
     if (!codigoProductoNormalizado || !nombre || costo_unidad === undefined || stock_total === undefined) {
         return res.status(400).json({ error: 'Faltan campos obligatorios' });
+    }
+
+    if (venta_exclusiva_caja && (!Number.isInteger(cantidadSoloCajaNum) || cantidadSoloCajaNum <= 0)) {
+        return res.status(400).json({ error: 'Debes indicar cuántos sobres trae la caja para la venta exclusiva por caja.' });
     }
 
     try {
@@ -306,8 +311,8 @@ router.post('/', requireAdmin, async (req, res) => {
             m_solo_sobre = calcMargin(costo_unidad, precio_solo_sobre);
         }
 
-        if (venta_exclusiva_caja && cantidad_solo_caja && precio_solo_caja) {
-            m_solo_caja = calcMargin(costo_unidad, precio_solo_caja);
+        if (venta_exclusiva_caja && cantidadSoloCajaNum > 0 && precio_solo_caja) {
+            m_solo_caja = calcMargin(costo_unidad * cantidadSoloCajaNum, precio_solo_caja);
         }
 
         const values = [
@@ -318,8 +323,8 @@ router.post('/', requireAdmin, async (req, res) => {
             vender_por_caja || false, unidades_por_caja || null, precio_por_caja || null,
             fecha_vencimiento || null, dias_alerta_vencimiento || null,
             m_sobre || null, m_caja || null,
-            venta_exclusiva_sobre || false, cantidad_solo_sobre || stock_total, precio_solo_sobre || null, m_solo_sobre || null,
-            venta_exclusiva_caja || false, cantidad_solo_caja || stock_total, precio_solo_caja || null, m_solo_caja || null
+            venta_exclusiva_sobre || false, venta_exclusiva_sobre ? 1 : null, precio_solo_sobre || null, m_solo_sobre || null,
+            venta_exclusiva_caja || false, venta_exclusiva_caja ? cantidadSoloCajaNum : null, precio_solo_caja || null, m_solo_caja || null
         ];
 
         let result;
@@ -350,8 +355,8 @@ router.post('/', requireAdmin, async (req, res) => {
                 vender_por_caja || false, unidades_por_caja || null, precio_por_caja || null,
                 fecha_vencimiento || null, dias_alerta_vencimiento || null,
                 m_sobre || null, m_caja || null,
-                venta_exclusiva_sobre || false, cantidad_solo_sobre || stock_total, precio_solo_sobre || null, m_solo_sobre || null,
-                venta_exclusiva_caja || false, cantidad_solo_caja || stock_total, precio_solo_caja || null, m_solo_caja || null,
+                venta_exclusiva_sobre || false, venta_exclusiva_sobre ? 1 : null, precio_solo_sobre || null, m_solo_sobre || null,
+                venta_exclusiva_caja || false, venta_exclusiva_caja ? cantidadSoloCajaNum : null, precio_solo_caja || null, m_solo_caja || null,
                 auditUser.userName,
                 existingProduct.id
             ]);
@@ -410,10 +415,15 @@ router.put('/:id', requireAdmin, async (req, res) => {
     const codigoProductoNormalizado = typeof codigo_producto === 'string'
         ? codigo_producto.replace(/[\r\n\t]/g, '').trim()
         : codigo_producto;
+    const cantidadSoloCajaNum = parseInt(cantidad_solo_caja, 10);
     const auditUser = getAuditUser(req);
     
     if (!codigoProductoNormalizado || !nombre || costo_unidad === undefined || stock_total === undefined) {
         return res.status(400).json({ error: 'Faltan campos obligatorios' });
+    }
+
+    if (venta_exclusiva_caja && (!Number.isInteger(cantidadSoloCajaNum) || cantidadSoloCajaNum <= 0)) {
+        return res.status(400).json({ error: 'Debes indicar cuántos sobres trae la caja para la venta exclusiva por caja.' });
     }
 
     try {
@@ -448,8 +458,8 @@ router.put('/:id', requireAdmin, async (req, res) => {
             m_solo_sobre = calcMargin(costo_unidad, precio_solo_sobre);
         }
 
-        if (venta_exclusiva_caja && cantidad_solo_caja && precio_solo_caja) {
-            m_solo_caja = calcMargin(costo_unidad, precio_solo_caja);
+        if (venta_exclusiva_caja && cantidadSoloCajaNum > 0 && precio_solo_caja) {
+            m_solo_caja = calcMargin(costo_unidad * cantidadSoloCajaNum, precio_solo_caja);
         }
 
         const query = `
@@ -476,8 +486,8 @@ router.put('/:id', requireAdmin, async (req, res) => {
                 vender_por_caja || false, unidades_por_caja || null, precio_por_caja || null,
                 fecha_vencimiento || null, dias_alerta_vencimiento || null,
                 m_sobre || null, m_caja || null,
-                venta_exclusiva_sobre || false, cantidad_solo_sobre || stock_total, precio_solo_sobre || null, m_solo_sobre || null,
-                venta_exclusiva_caja || false, cantidad_solo_caja || stock_total, precio_solo_caja || null, m_solo_caja || null,
+                venta_exclusiva_sobre || false, venta_exclusiva_sobre ? 1 : null, precio_solo_sobre || null, m_solo_sobre || null,
+                venta_exclusiva_caja || false, venta_exclusiva_caja ? cantidadSoloCajaNum : null, precio_solo_caja || null, m_solo_caja || null,
                 auditUser.userName,
                 id
             ]

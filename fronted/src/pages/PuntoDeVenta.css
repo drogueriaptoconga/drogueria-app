@@ -365,6 +365,13 @@ table tbody tr:hover {
 .factura-actions .btn-primary { background: #28a745; }
 .factura-actions .btn-secondary { background: #6c757d; }
 
+.cart-item-hint {
+    margin-top: 2px;
+    font-size: 0.8rem;
+    color: #666;
+    font-weight: normal;
+}
+
 /* Media Queries for Responsiveness */
 @media (max-width: 768px) {
     .main-content {

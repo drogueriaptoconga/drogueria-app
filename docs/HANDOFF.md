@@ -81,7 +81,7 @@ No se ejecutaron tests que escriben en BD, ni servidores, ni migraciones.
 | Roles `admin` y `vendedor` | El rol `asesor` ya no existe. `denyIfAsesor` es solo un alias de `requireAdmin`. |
 | Permisos en backend con `req.user.role` | Los headers `x-user-*` no otorgan permisos. Quedan restos en el frontend, pero se ignoran. |
 | Traslados dentro de `entradas_stock` con cantidad negativa | Evita cambiar el esquema. Se identifican con `observaciones ILIKE 'TRASLADO%'`. |
-| “Solo Sobre” / “Solo Caja” descuentan 1 unidad de stock por presentación | El stock se maneja en sobres/cajas cuando el producto es exclusivo. |
+| Stock en sobres/unidades; “Solo Caja” usa `cantidad_solo_caja` | El stock se ingresa en sobres. `Solo Sobre` descuenta 1 por sobre; `Solo Caja` descuenta los sobres que trae la caja y calcula el costo de la caja con ese dato. |
 | Costo de venta en reportes = `productos.costo_unidad` actual | No hay costo histórico por lote; si el costo cambia, los reportes anteriores se recalculan con el costo actual. |
 | Zona horaria `America/Bogota` | Todos los filtros “por día” deben usar esa zona. |
 | `fronted/` conserva el typo | Renombrarlo obliga a tocar scripts, imports y documentación. No hacerlo sin plan. |
@@ -932,3 +932,41 @@ ode_modules) para poder enlazarla al vault de Obsidian sin indexar dependencias.
 **Riesgos / notas:**
 - Si en la PC de Millo el codigo `77020580455` ya existe de verdad en su BD local, el aviso de duplicado es correcto y el modal permite editarlo; si no deberia existir, hay que borrar/editar ese producto en esa base.
 - No requiere migracion de base de datos.
+
+### 2026-12-15 - Productos: "sobres por caja" en venta exclusiva por caja
+
+**Objetivo:** que al vender un producto exclusivo por caja el sistema sepa cuantos sobres trae la caja, descuente bien el stock y calcule costo, margen y ganancia de la caja.
+
+**Diagnostico:**
+- El formulario de producto no tenia campo para `cantidad_solo_caja`; al guardar se autocompletaba con `stock_total`, por eso quedaba un valor sin relacion con la caja.
+- `Solo Caja` descontaba 1 unidad de stock por caja y usaba `costo_unidad` como costo de la caja.
+- Historial y reportes calculaban la ganancia de `Solo Caja` como si fuera 1 unidad.
+- El stock real se ingresa en sobres/unidades; la caja es una presentacion de venta.
+
+**Cambios:**
+- `fronted/src/pages/ProductForm.js`: nuevo campo obligatorio "Sobres por Caja" en Venta Exclusiva por Caja; el stock se rotula en sobres/unidades.
+- `fronted/src/pages/useProductosLogic.js`: valida "sobres por caja" > 0, deja de autocompletar `cantidad_solo_caja` con el stock, fija `cantidad_solo_sobre = 1` y calcula el margen de caja con `costo_unidad * cantidad_solo_caja`.
+- `routes/productos.js`: valida `cantidad_solo_caja` en crear/actualizar, guarda `1` para solo sobre y calcula el margen de caja sobre el costo de la caja.
+- `routes/ventas.js`: `Solo Caja` descuenta `cantidad * cantidad_solo_caja` sobres y usa `costo_unidad * cantidad_solo_caja` como costo; la anulacion repone esa misma cantidad.
+- `routes/historial.js` y `routes/reportes.js`: la ganancia de `Solo Caja` usa el costo de la caja.
+- `routes/entradas.js` y `fronted/src/pages/EntradasStock.js`: margen/precio sugerido de caja sobre el costo de la caja; textos de stock en sobres.
+- `fronted/src/pages/PuntoDeVenta.js`: el carrito muestra "1 caja = N sobres" cuando se vende `Solo Caja`.
+- `test/ventas-payment.test.js`, `test/ventas-stock-acumulado.test.js`, `test/historial-negativos.test.js`: casos de caja exclusiva y ajuste de ganancia esperada.
+- `AGENTS.md`: documentada la regla de stock en sobres y costo de caja.
+
+**Comandos ejecutados:**
+- `node --check` en `routes/ventas.js`, `routes/productos.js`, `routes/entradas.js`, `routes/historial.js`, `routes/reportes.js` -> OK.
+- `node --test test` -> 41/41 OK.
+- `npm run build` en `fronted` -> OK (solo warnings preexistentes).
+- Prueba real contra la API local (producto temporal, luego eliminado): producto exclusivo por caja con `cantidad_solo_caja=10`, costo 500 y precio de caja 9000; margen 44.44%; venta de 2 cajas -> stock 100 a 80 y `costo_unitario=5000`; anulacion -> stock de vuelta a 100. Producto y venta temporales eliminados; la base quedo igual.
+
+**Sin probar:**
+- Base real del PC de Millo: no se puede confirmar el valor correcto de `cantidad_solo_caja` en sus productos existentes.
+- Clic real en el navegador con el nuevo campo del formulario (se valido el build y la API, no la interaccion visual).
+
+**Riesgos / notas:**
+- Los productos exclusivos por caja ya creados tienen `cantidad_solo_caja` con valores heredados (a veces iguales al stock). El dueno debe entrar a cada uno y corregir "Sobres por Caja"; hasta entonces el descuento usara ese valor.
+- Si `cantidad_solo_caja` esta vacio o en 0 en datos viejos, el codigo usa 1 para no romper la venta.
+- No requiere migracion de base de datos.
+
+**Siguiente paso:** en el PC de Millo ejecutar `ACTUALIZAR-DESDE-GIT.bat`, probar una venta `Solo Caja` y corregir "Sobres por Caja" en los productos exclusivos por caja que ya existan.

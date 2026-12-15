@@ -353,7 +353,7 @@ const ProductForm = ({ form, isEditing, formMessage, handleChange, handleSubmit,
                                                     className="readonly-field"
                                                 />
                                                 <small className="field-hint">
-                                                    Cada sobre = 1 unidad
+                                                    Cada sobre = 1 unidad de stock
                                                 </small>
                                             </div>
                                             <div className="form-field">
@@ -398,14 +398,14 @@ const ProductForm = ({ form, isEditing, formMessage, handleChange, handleSubmit,
                                     <span>
                                         <strong>Venta Exclusiva por Caja</strong>
                                         <br/>
-                                        <small>El producto solo se vende en presentación de caja (1 caja = 1 unidad)</small>
+                                        <small>El producto solo se vende en presentación de caja (indica cuántos sobres trae la caja)</small>
                                     </span>
                                 </div>
                                 {form.venta_exclusiva_caja && (
                                     <div className="exclusive-fields">
                                         <div className="form-field-row">
                                             <div className="form-field">
-                                                <label>Stock Disponible (Cajas):</label>
+                                                <label>Stock Disponible (Sobres):</label>
                                                 <input 
                                                     type="text" 
                                                     value={form.stock_total || ''} 
@@ -413,7 +413,25 @@ const ProductForm = ({ form, isEditing, formMessage, handleChange, handleSubmit,
                                                     className="readonly-field"
                                                 />
                                                 <small className="field-hint">
-                                                    Cada caja = 1 unidad
+                                                    El stock se maneja en sobres/unidades
+                                                </small>
+                                            </div>
+                                            <div className="form-field">
+                                                <label htmlFor="cantidad_solo_caja">Sobres por Caja:</label>
+                                                <input 
+                                                    id="cantidad_solo_caja" 
+                                                    type="number" 
+                                                    min="1" 
+                                                    step="1" 
+                                                    name="cantidad_solo_caja" 
+                                                    value={form.cantidad_solo_caja} 
+                                                    onChange={handleChange} 
+                                                    required 
+                                                    disabled={isLoading}
+                                                    placeholder="Ej: 10"
+                                                />
+                                                <small className="field-hint">
+                                                    ¿Cuántos sobres trae la caja? Se usan para descontar el stock y calcular la ganancia.
                                                 </small>
                                             </div>
                                             <div className="form-field">

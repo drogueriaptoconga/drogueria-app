@@ -160,13 +160,12 @@ const EntradasStock = () => {
             margenCaja = calcularPorcentajeMargen(costoCaja, precioCaja);
         }
 
-        // ✅ CORRECTO: Calcular margen para solo sobre multiplicando por cantidad
-        if (producto.venta_exclusiva_sobre && producto.cantidad_solo_sobre) {
-            const costoSoloSobre = costo * producto.cantidad_solo_sobre;
-            margenSoloSobre = calcularPorcentajeMargen(costoSoloSobre, precioSoloSobre);
+        // En modo exclusivo por sobre, 1 sobre = 1 unidad de stock.
+        if (producto.venta_exclusiva_sobre) {
+            margenSoloSobre = calcularPorcentajeMargen(costo, precioSoloSobre);
         }
 
-        // ✅ CORRECTO: Calcular margen para solo caja multiplicando por cantidad
+        // En modo exclusivo por caja, el costo de la caja incluye los sobres que trae.
         if (producto.venta_exclusiva_caja && producto.cantidad_solo_caja) {
             const costoSoloCaja = costo * producto.cantidad_solo_caja;
             margenSoloCaja = calcularPorcentajeMargen(costoSoloCaja, precioSoloCaja);
@@ -227,8 +226,8 @@ const EntradasStock = () => {
             precio_por_caja_entrada: producto.vender_por_caja && producto.unidades_por_caja
                 ? calcularPrecioSugerido(costo, producto.unidades_por_caja)
                 : '',
-            precio_solo_sobre_entrada: producto.venta_exclusiva_sobre && producto.cantidad_solo_sobre
-                ? calcularPrecioSugerido(costo, producto.cantidad_solo_sobre)
+            precio_solo_sobre_entrada: producto.venta_exclusiva_sobre
+                ? calcularPrecioSugerido(costo, 1)
                 : '',
             precio_solo_caja_entrada: producto.venta_exclusiva_caja && producto.cantidad_solo_caja
                 ? calcularPrecioSugerido(costo, producto.cantidad_solo_caja)
@@ -437,7 +436,7 @@ const EntradasStock = () => {
             return { 
                 tipo: 'exclusivo_sobre', 
                 texto: 'EXCLUSIVO SOBRE', 
-                unidades: producto.cantidad_solo_sobre,
+                unidades: 1,
                 color: 'exclusivo'
             };
         }
@@ -578,7 +577,7 @@ const EntradasStock = () => {
                             <small>Margen exclusivo</small>
                         </div>
                         <small className="help-text">
-                            {selectedProduct.cantidad_solo_sobre} unidades por sobre | 
+                            1 sobre = 1 unidad de stock | 
                             Precio anterior: {formatCurrency(selectedProduct.precio_solo_sobre)}
                         </small>
                     </div>
@@ -604,7 +603,7 @@ const EntradasStock = () => {
                             <small>Margen exclusivo</small>
                         </div>
                         <small className="help-text">
-                            {selectedProduct.cantidad_solo_caja} unidades por caja | 
+                            {selectedProduct.cantidad_solo_caja} sobres por caja | 
                             Precio anterior: {formatCurrency(selectedProduct.precio_solo_caja)}
                         </small>
                     </div>
@@ -709,21 +708,24 @@ const EntradasStock = () => {
                                 <div className="form-group info-group">
                                     <label>Información Actual del Producto</label>
                                     <div className="info-display">
-                                        <div><strong>Stock actual:</strong> {selectedProduct.stock_total} unidades</div>
+                                        <div>
+                                            <strong>Stock actual:</strong> {selectedProduct.stock_total}{' '}
+                                            {selectedProduct.venta_exclusiva_sobre || selectedProduct.venta_exclusiva_caja ? 'sobres' : 'unidades'}
+                                        </div>
                                         <div><strong>Costo actual:</strong> {formatCurrency(selectedProduct.costo_unidad)}</div>
                                         
                                         {/* Mostrar precios según el modo */}
                                         {selectedProduct.venta_exclusiva_sobre && (
                                             <div className="precio-actual exclusivo">
                                                 <strong>Precio sobre exclusivo:</strong> {formatCurrency(selectedProduct.precio_solo_sobre)}
-                                                <small> ({selectedProduct.cantidad_solo_sobre} unidades) - Margen: {selectedProduct.margen_solo_sobre || 0}%</small>
+                                                <small> (1 sobre = 1 unidad) - Margen: {selectedProduct.margen_solo_sobre || 0}%</small>
                                             </div>
                                         )}
                                         
                                         {selectedProduct.venta_exclusiva_caja && (
                                             <div className="precio-actual exclusivo">
                                                 <strong>Precio caja exclusivo:</strong> {formatCurrency(selectedProduct.precio_solo_caja)}
-                                                <small> ({selectedProduct.cantidad_solo_caja} unidades) - Margen: {selectedProduct.margen_solo_caja || 0}%</small>
+                                                <small> ({selectedProduct.cantidad_solo_caja} sobres por caja) - Margen: {selectedProduct.margen_solo_caja || 0}%</small>
                                             </div>
                                         )}
                                         
@@ -761,7 +763,11 @@ const EntradasStock = () => {
                                 </div>
 
                                 <div className="form-group">
-                                    <label>Cantidad de entrada *</label>
+                                    <label>
+                                        {selectedProduct.venta_exclusiva_sobre || selectedProduct.venta_exclusiva_caja
+                                            ? 'Cantidad de entrada (sobres) *'
+                                            : 'Cantidad de entrada *'}
+                                    </label>
                                     <input
                                         type="number"
                                         name="cantidad_entrada"
@@ -773,7 +779,8 @@ const EntradasStock = () => {
                                         required
                                     />
                                     <small className="help-text">
-                                        Stock resultante: {selectedProduct.stock_total + (parseInt(form.cantidad_entrada) || 0)} unidades
+                                        Stock resultante: {selectedProduct.stock_total + (parseInt(form.cantidad_entrada) || 0)}{' '}
+                                        {selectedProduct.venta_exclusiva_sobre || selectedProduct.venta_exclusiva_caja ? 'sobres' : 'unidades'}
                                     </small>
                                 </div>
 
@@ -829,7 +836,10 @@ const EntradasStock = () => {
                                 <div className="resumen-grid">
                                     <div className="resumen-item">
                                         <span>Cantidad:</span>
-                                        <strong>{form.cantidad_entrada || 0} unidades</strong>
+                                        <strong>
+                                            {form.cantidad_entrada || 0}{' '}
+                                            {selectedProduct.venta_exclusiva_sobre || selectedProduct.venta_exclusiva_caja ? 'sobres' : 'unidades'}
+                                        </strong>
                                     </div>
                                     <div className="resumen-item">
                                         <span>Costo unitario:</span>

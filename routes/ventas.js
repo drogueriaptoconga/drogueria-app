@@ -63,16 +63,18 @@ function calcularDetalleVenta(producto, item) {
             break;
         case 'Solo Sobre':
             precioVentaPorItem = Number(producto.precio_solo_sobre) || 0;
-            // En modo exclusivo por sobre, el stock se maneja en sobres, no en unidades internas.
+            // En modo exclusivo por sobre, el stock se maneja en sobres: 1 sobre = 1 unidad.
             unidadesADescontar = cantidadVendida;
             costoUnitario = costoBase;
             break;
-        case 'Solo Caja':
+        case 'Solo Caja': {
             precioVentaPorItem = Number(producto.precio_solo_caja) || 0;
-            // En modo exclusivo por caja, el stock se maneja en cajas.
-            unidadesADescontar = cantidadVendida;
-            costoUnitario = costoBase;
+            // El stock se maneja en sobres/unidades. Hay que descontar los sobres que trae la caja.
+            const sobresPorCaja = Number(producto.cantidad_solo_caja) || 1;
+            unidadesADescontar = cantidadVendida * sobresPorCaja;
+            costoUnitario = costoBase * sobresPorCaja;
             break;
+        }
         default:
             throw new Error('Tipo de venta no válido');
     }
@@ -318,8 +320,9 @@ router.put('/:id/anular', requireAdmin, async (req, res) => {
                 // Reponer por sobres cuando la venta fue exclusiva por sobre
                 unidadesAReponer = item.cantidad_vendida;
             } else if (item.tipo_venta === 'Solo Caja') {
-                // Reponer por cajas cuando la venta fue exclusiva por caja
-                unidadesAReponer = item.cantidad_vendida;
+                // Reponer los sobres que se descontaron al vender la caja
+                const sobresPorCaja = Number(item.cantidad_solo_caja) || 1;
+                unidadesAReponer = item.cantidad_vendida * sobresPorCaja;
             }
 
             if (unidadesAReponer > 0) {

@@ -285,7 +285,7 @@ try {
 - `calcularConsumoPorProducto(productos_db, productos)` agrupa las líneas por producto y valida el stock contra la suma de todas sus presentaciones (por ejemplo, 1 sobre + 1 unidad).
 - El handler de ventas bloquea las filas con `SELECT ... FOR UPDATE` y descuenta el stock una sola vez por producto.
 - Productos con `venta_exclusiva_sobre/caja` solo se venden en esa presentación.
-- `Solo Sobre` / `Solo Caja` descuentan y reponen **1 unidad de stock por presentación** (el stock se maneja en sobres/cajas).
+- El stock siempre se maneja en **sobres/unidades**. `Solo Sobre` descuenta y repone **1 unidad por sobre**. `Solo Caja` descuenta y repone **`cantidad_solo_caja` sobres por caja** y su costo de venta es `costo_unidad * cantidad_solo_caja`.
 - `validarDesglosePago` exige que efectivo + transferencia coincidan al centavo con el total.
 - Al anular, se repone stock y se registra motivo/usuario/fecha.
 

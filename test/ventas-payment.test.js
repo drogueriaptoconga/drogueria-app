@@ -22,6 +22,16 @@ test('permite venta exclusiva usando el precio de la presentación', () => {
   );
 });
 
+test('descuenta los sobres de la caja en venta exclusiva por caja', () => {
+  assert.deepEqual(
+    calcularDetalleVenta(
+      { venta_exclusiva_caja: true, precio_solo_caja: 8000, costo_unidad: 500, cantidad_solo_caja: 10 },
+      { tipo_venta: 'Solo Caja', cantidad_vendida: 2 }
+    ),
+    { precioVentaPorItem: 8000, unidadesADescontar: 20, costoUnitario: 5000 }
+  );
+});
+
 test('acepta un pago mixto cuando ambas partes suman el total', () => {
   assert.doesNotThrow(() => validarDesglosePago('Mixto', 100000, 40000, 60000));
 });

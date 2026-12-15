@@ -30,8 +30,9 @@ if (resultadoSoloSobre !== 2760) {
   throw new Error(`Se esperaba 2760 en venta Solo Sobre, pero llegó a ${resultadoSoloSobre}`);
 }
 
-if (resultadoSoloCaja !== 5760) {
-  throw new Error(`Se esperaba 5760 en venta Solo Caja, pero llegó a ${resultadoSoloCaja}`);
+// Solo Caja: costo de la caja = 120 * 16 sobres = 1920; (3000 - 1920) * 2 = 2160
+if (resultadoSoloCaja !== 2160) {
+  throw new Error(`Se esperaba 2160 en venta Solo Caja, pero llegó a ${resultadoSoloCaja}`);
 }
 
 console.log('OK: la ganancia no puede quedar negativa en historial');

@@ -197,7 +197,7 @@ router.get('/ganancia_diaria', denyIfAsesor, async (req, res) => {
                         WHEN 'Sobre' THEN CASE WHEN COALESCE(p.venta_exclusiva_sobre, false) THEN COALESCE(p.costo_unidad, 0) ELSE COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_sobre, 0) END
                         WHEN 'Caja' THEN CASE WHEN COALESCE(p.venta_exclusiva_caja, false) THEN COALESCE(p.costo_unidad, 0) ELSE COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_caja, 0) END
                         WHEN 'Solo Sobre' THEN COALESCE(p.costo_unidad, 0)
-                        WHEN 'Solo Caja' THEN COALESCE(p.costo_unidad, 0)
+                        WHEN 'Solo Caja' THEN COALESCE(p.costo_unidad, 0) * COALESCE(NULLIF(p.cantidad_solo_caja, 0), 1)
                         ELSE COALESCE(p.costo_unidad, 0)
                     END
                 )) * dv.cantidad_vendida) AS ganancia_bruta_diaria
@@ -350,7 +350,7 @@ router.get('/resumen', denyIfAsesor, async (req, res) => {
                 WHEN 'Sobre' THEN CASE WHEN COALESCE(p.venta_exclusiva_sobre, false) THEN COALESCE(p.costo_unidad, 0) ELSE COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_sobre, 0) END
                 WHEN 'Caja' THEN CASE WHEN COALESCE(p.venta_exclusiva_caja, false) THEN COALESCE(p.costo_unidad, 0) ELSE COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_caja, 0) END
                 WHEN 'Solo Sobre' THEN COALESCE(p.costo_unidad, 0)
-                WHEN 'Solo Caja' THEN COALESCE(p.costo_unidad, 0)
+                WHEN 'Solo Caja' THEN COALESCE(p.costo_unidad, 0) * COALESCE(NULLIF(p.cantidad_solo_caja, 0), 1)
                 ELSE COALESCE(p.costo_unidad, 0)
             END)) * dv.cantidad_vendida), 0) AS total_ganancia
             FROM ventas v
@@ -677,7 +677,7 @@ router.get('/ventas_por_vendedor', denyIfAsesor, async (req, res) => {
                            WHEN 'Sobre' THEN COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_sobre, 0)
                            WHEN 'Caja' THEN COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_caja, 0)
                            WHEN 'Solo Sobre' THEN COALESCE(p.costo_unidad, 0)
-                           WHEN 'Solo Caja' THEN COALESCE(p.costo_unidad, 0)
+                           WHEN 'Solo Caja' THEN COALESCE(p.costo_unidad, 0) * COALESCE(NULLIF(p.cantidad_solo_caja, 0), 1)
                            ELSE COALESCE(p.costo_unidad, 0)
                        END
                    )) * dv.cantidad_vendida)) AS ganancia

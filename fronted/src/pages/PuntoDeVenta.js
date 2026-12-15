@@ -499,7 +499,14 @@ const PuntoDeVenta = () => {
                                                 className={index === activeCartItemIndex ? 'selected-row' : ''}
                                                 onClick={() => setActiveCartItemIndex(index)}
                                             >
-                                                <td>{item.nombre}</td>
+                                                <td>
+                                                    {item.nombre}
+                                                    {item.tipo_venta === 'Solo Caja' && item.cantidad_solo_caja > 0 && (
+                                                        <div className="cart-item-hint">
+                                                            1 caja = {item.cantidad_solo_caja} sobres
+                                                        </div>
+                                                    )}
+                                                </td>
                                                 <td>
                                                     <select
                                                         value={item.tipo_venta}

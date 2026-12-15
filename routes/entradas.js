@@ -240,12 +240,13 @@ router.post('/', async (req, res) => {
             nuevoMargenCaja = calcMargin(costoCaja, nuevoPrecioCaja);
         }
 
-        if (producto.venta_exclusiva_sobre && nuevoPrecioSoloSobre && producto.cantidad_solo_sobre) {
+        if (producto.venta_exclusiva_sobre && nuevoPrecioSoloSobre) {
             nuevoMargenSoloSobre = calcMargin(nuevoCosto, nuevoPrecioSoloSobre);
         }
 
-        if (producto.venta_exclusiva_caja && nuevoPrecioSoloCaja && producto.cantidad_solo_caja) {
-            nuevoMargenSoloCaja = calcMargin(nuevoCosto, nuevoPrecioSoloCaja);
+        if (producto.venta_exclusiva_caja && nuevoPrecioSoloCaja) {
+            const sobresPorCaja = Number(producto.cantidad_solo_caja) || 1;
+            nuevoMargenSoloCaja = calcMargin(nuevoCosto * sobresPorCaja, nuevoPrecioSoloCaja);
         }
 
         if (fecha_vencimiento) {
