@@ -33,6 +33,10 @@ const getDefaultDates = () => {
     return { startDate, endDate };
 };
 
+// La mayoria de los traslados salen con destino a Conga; se deja por defecto
+// para ahorrar tiempo y evitar errores de escritura. El campo sigue siendo editable.
+const DEFAULT_PUNTO_DESTINO = 'Conga';
+
 const Traslados = () => {
     const currentUser = getCurrentUser() || {};
     const isAdmin = (currentUser.role || '').toLowerCase() === 'admin';
@@ -44,7 +48,7 @@ const Traslados = () => {
     const [formData, setFormData] = useState({
         cantidad: '',
         punto_origen: '',
-        punto_destino: '',
+        punto_destino: DEFAULT_PUNTO_DESTINO,
         observacion: '',
     });
     const [historial, setHistorial] = useState([]);
@@ -128,7 +132,7 @@ const Traslados = () => {
             );
 
             setMensaje({ tipo: 'success', texto: response.data.message });
-            setFormData({ cantidad: '', punto_origen: '', punto_destino: '', observacion: '' });
+            setFormData({ cantidad: '', punto_origen: '', punto_destino: DEFAULT_PUNTO_DESTINO, observacion: '' });
             setSelectedProduct(null);
             setSearchTerm('');
             cargarEstadisticas();
@@ -376,7 +380,7 @@ const Traslados = () => {
                                     name="punto_destino"
                                     value={formData.punto_destino}
                                     onChange={handleInputChange}
-                                    placeholder="Ej: Estante B - Reserva"
+                                    placeholder="Ej: Conga"
                                     required
                                 />
                             </div>
@@ -415,7 +419,7 @@ const Traslados = () => {
                                 onClick={() => {
                                     setSelectedProduct(null);
                                     setSearchTerm('');
-                                    setFormData({ cantidad: '', punto_origen: '', punto_destino: '', observacion: '' });
+                                    setFormData({ cantidad: '', punto_origen: '', punto_destino: DEFAULT_PUNTO_DESTINO, observacion: '' });
                                 }}
                                 disabled={isLoading}
                             >

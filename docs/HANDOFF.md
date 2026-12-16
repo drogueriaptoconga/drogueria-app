@@ -1040,3 +1040,5 @@ Regla final implementada en `routes/productos.js` y `fronted/src/pages/ProductTa
 **Riesgos / notas:**
 - El destino se detecta por texto libre (`punto_destino` guardado en `observaciones`); si escriben "Conga" con alguna variante que no contenga esa palabra (ej: "Casa principal"), no se sumara. Conviene que usen siempre "Conga" como destino.
 - Si el cliente se referia a otra cosa con "efectivo", confirmar con la tarjeta nueva.
+
+**Ajuste posterior (misma fecha):** como la mayoria de los traslados van con destino Conga, en `fronted/src/pages/Traslados.js` el campo **Punto de destino** ahora inicia con el valor **"Conga"** (`DEFAULT_PUNTO_DESTINO`) y vuelve a ese valor despues de registrar o cancelar un traslado. El campo sigue siendo editable por si algun traslado va a otro punto. Placeholder actualizado a "Ej: Conga".
