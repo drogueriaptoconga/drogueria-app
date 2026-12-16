@@ -1,6 +1,24 @@
 import React from 'react';
 import { getExpirationStatus, formatDate, formatPrice } from './productUtils';
 
+// Misma regla que el backend: productos gestionados (creados en la app, con stock,
+// entradas o ventas) que estan agotados o en/bajo el minimo.
+const esProductoFaltante = (producto) => {
+    if (!producto) return false;
+    const stockTotal = Number(producto.stock_total) || 0;
+    const tieneEntrada = producto.fecha_ultima_entrada !== null && producto.fecha_ultima_entrada !== undefined && producto.fecha_ultima_entrada !== '';
+    const creadoPor = producto.creado_por === null || producto.creado_por === undefined ? '' : String(producto.creado_por).trim();
+    const gestionado = stockTotal > 0 || tieneEntrada || creadoPor !== '' || producto.tiene_ventas === true || producto.tiene_entradas === true;
+    if (!gestionado) return false;
+    if (stockTotal <= 0) return true;
+
+    const rawMin = producto.stock_minimo_alerta;
+    if (rawMin === null || rawMin === undefined || rawMin === '') return false;
+    const stockMinimo = Number(rawMin);
+    if (!Number.isFinite(stockMinimo) || stockMinimo <= 0) return false;
+    return stockTotal <= stockMinimo;
+};
+
 const ProductTable = ({ productos, showLowStock, handleEdit, handleDelete, isLoading, canManage = true }) => {
     const renderExpirationStatus = (producto) => {
         const status = getExpirationStatus(producto.fecha_vencimiento, producto.dias_alerta_vencimiento);
@@ -28,17 +46,7 @@ const ProductTable = ({ productos, showLowStock, handleEdit, handleDelete, isLoa
     };
 
     const filteredProductos = productos.filter(p => {
-        if (showLowStock) {
-            const stockTotal = Number(p.stock_total) || 0;
-            const tieneEntrada = p.fecha_ultima_entrada !== null && p.fecha_ultima_entrada !== undefined && p.fecha_ultima_entrada !== '';
-            if (stockTotal <= 0) return tieneEntrada;
-
-            const rawMin = p.stock_minimo_alerta;
-            if (rawMin === null || rawMin === undefined || rawMin === '') return false;
-            const stockMinimo = Number(rawMin);
-            if (!Number.isFinite(stockMinimo) || stockMinimo <= 0) return false;
-            return stockTotal <= stockMinimo;
-        }
+        if (showLowStock) return esProductoFaltante(p);
         return true;
     });
 
@@ -74,13 +82,7 @@ const ProductTable = ({ productos, showLowStock, handleEdit, handleDelete, isLoa
                     <tbody>
                         {filteredProductos.map(producto => {
                             const expirationStatus = getExpirationStatus(producto.fecha_vencimiento, producto.dias_alerta_vencimiento);
-                            const rawMin = producto.stock_minimo_alerta;
-                            const stockMinimo = (rawMin === null || rawMin === undefined || rawMin === '') ? NaN : Number(rawMin);
-                            const stockTotal = Number(producto.stock_total) || 0;
-                            const tieneEntrada = producto.fecha_ultima_entrada !== null && producto.fecha_ultima_entrada !== undefined && producto.fecha_ultima_entrada !== '';
-                            const isLowStock = stockTotal > 0
-                                ? (Number.isFinite(stockMinimo) && stockMinimo > 0 && stockTotal <= stockMinimo)
-                                : tieneEntrada;
+                            const isLowStock = esProductoFaltante(producto);
                             
                             const rowClass = expirationStatus === 'expired' ? 'expired-row' : 
                                              expirationStatus === 'warning' ? 'warning-row' : 

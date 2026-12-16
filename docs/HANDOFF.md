@@ -1142,3 +1142,30 @@ Regla final implementada en `routes/productos.js` y `fronted/src/pages/ProductTa
 - La próxima ejecución automática de esta PC (21:00) ya debería quedar en `OK`.
 
 **Aclaración operativa (misma fecha):** el usuario confirmó que **este PC es solo local/de pruebas** para mejorar Millo; no debe ejecutar la sincronización con Supabase. Se deshabilitó la tarea programada `\Drogueria - Respaldo Supabase` (estado: Deshabilitado) y se cambió `SUPABASE_SYNC_ENABLED=false` en el `.env` local para que el botón "Sincronizar ahora" tampoco suba datos de prueba a `puerto_millo`. La sincronización nocturna debe correr únicamente en el PC de Millo. El espejo `puerto_millo` tenía solo el catálogo de este PC (2430 productos, 0 ventas, 0 entradas); para probar faltantes con los datos reales del cliente hace falta restaurar acá un dump de la base local de Millo en una base local nueva (ej: `drogueria_millo`).
+
+### 2026-12-16 - Faltantes con base real de Millo: regla general
+
+**Contexto:** el cliente paso el respaldo `drogueria_backup_2026-12-16T18-02-45-799Z.dump` (creado 13:02 hora local). Se restauro en la base local nueva `drogueria_millo` (sin tocar `drogueria_app`).
+- Datos reales: 2959 productos (1178 con stock, 1781 en 0), 203 ventas, 268 detalle_venta, 47 entradas_stock (39 entradas + 8 traslados), 3 usuarios.
+- Con la regla anterior (solo stock>0<=minimo o stock 0 con fecha_ultima_entrada) solo aparecian **72** faltantes. El cliente decia que faltaban productos que el iba ingresando.
+
+**Regla general definida con el cliente (para que no vuelva a pasar):**
+Un producto aparece en faltantes (boton Stock Bajo) si esta **gestionado** y esta **agotado o en/bajo el minimo**:
+- Gestionado = tiene stock > 0, o tiene `fecha_ultima_entrada`, o fue creado/ingresado en la app (`creado_por` no vacio), o tiene ventas (`detalle_venta`), o tiene entradas (`entradas_stock`).
+- Agotado/bajo minimo = `stock_total <= 0` o (`stock_minimo_alerta > 0` y `stock_total <= stock_minimo_alerta`).
+- Los productos de la base vieja sin creador, sin stock, sin entradas y sin ventas no aparecen.
+- Asi, todo producto que el cliente cree/ingrese en la app entra a faltantes cuando llega a 0 o baja del minimo, sin configurar nada extra; y si vende un producto viejo hasta agotarlo, tambien aparece.
+
+**Cambios:**
+- `routes/productos.js`: constante `LOW_STOCK_SQL_CONDITION` compartida por `GET /api/productos?lowStock=true`, `GET /api/productos/estadisticas` (`stock_bajo`) y `GET /api/productos/alertas/stock-bajo`. El listado agrega columnas calculadas `tiene_ventas` y `tiene_entradas` (EXISTS) para que el frontend aplique la misma regla. `shouldShowInLowStockList` actualizado a la regla general.
+- `fronted/src/pages/ProductTable.js`: helper `esProductoFaltante` con la misma regla para filtrar y resaltar filas/stock.
+- `test/stock-low-stock.test.js`: 12 pruebas de la regla general (base vieja, creado en app, ventas, entradas, agotado, bajo minimo, etc.).
+
+**Validacion:**
+- `node --check routes/productos.js` -> OK.
+- `node --test test/stock-low-stock.test.js` -> 12/12 OK.
+- `node --test "test/*.test.js"` -> suite completa OK.
+- `npm run build` en `fronted` -> OK.
+- Prueba real contra `drogueria_millo` (backend local con `DB_NAME=drogueria_millo`): `GET /api/productos?lowStock=true` -> **611** faltantes (539 agotados + 72 bajo minimo); `estadisticas.stock_bajo` = 611; `alertas/stock-bajo` = 611. La app local quedo abierta en http://localhost:3005/productos (Stock Bajo) mostrando 611.
+
+**Nota:** la base local `drogueria_app` no se toco; la copia real esta en `drogueria_millo`. El backend local quedo apuntando a `drogueria_millo` en el puerto 3001 y el frontend en 3005 (el 3000 esta ocupado por otra app).

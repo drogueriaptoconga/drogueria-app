@@ -36,14 +36,29 @@ function getAuditUser(req) {
     return { userId, userName };
 }
 
+// Regla general de faltantes: se muestran los productos gestionados (ingresados en la app,
+// con stock, con entradas o con ventas) cuando estan agotados o en/bajo el minimo.
+// Los productos de la base vieja que nunca se gestionaron no aparecen.
+const LOW_STOCK_SQL_CONDITION = `(
+    (stock_total > 0 AND stock_minimo_alerta IS NOT NULL AND stock_minimo_alerta > 0 AND stock_total <= stock_minimo_alerta)
+    OR (stock_total <= 0 AND (
+        fecha_ultima_entrada IS NOT NULL
+        OR (creado_por IS NOT NULL AND TRIM(creado_por) <> '')
+        OR EXISTS (SELECT 1 FROM detalle_venta dv WHERE dv.producto_id = productos.id)
+        OR EXISTS (SELECT 1 FROM entradas_stock es WHERE es.producto_id = productos.id)
+    ))
+)`;
+
 function shouldShowInLowStockList(producto) {
     if (!producto) return false;
 
     const stockTotal = Number(producto.stock_total) || 0;
     const tieneEntrada = producto.fecha_ultima_entrada !== null && producto.fecha_ultima_entrada !== undefined && producto.fecha_ultima_entrada !== '';
+    const creadoPor = producto.creado_por === null || producto.creado_por === undefined ? '' : String(producto.creado_por).trim();
+    const gestionado = stockTotal > 0 || tieneEntrada || creadoPor !== '' || producto.tiene_ventas === true || producto.tiene_entradas === true;
 
-    // Solo productos que el usuario esta gestionando: con stock actual o con entradas registradas.
-    if (stockTotal <= 0) return tieneEntrada;
+    if (!gestionado) return false;
+    if (stockTotal <= 0) return true;
 
     const rawMin = producto.stock_minimo_alerta;
     if (rawMin === null || rawMin === undefined || rawMin === '') return false;
@@ -80,7 +95,9 @@ router.get('/', async (req, res) => {
                 WHEN fecha_vencimiento < CURRENT_DATE THEN 'expirado'
                 WHEN fecha_vencimiento <= (CURRENT_DATE + (COALESCE(dias_alerta_vencimiento, 0) || ' days')::INTERVAL) THEN 'por_vencer'
                 ELSE 'vigente'
-            END as estado_vencimiento
+            END as estado_vencimiento,
+            EXISTS (SELECT 1 FROM detalle_venta dv WHERE dv.producto_id = productos.id) AS tiene_ventas,
+            EXISTS (SELECT 1 FROM entradas_stock es WHERE es.producto_id = productos.id) AS tiene_entradas
         FROM productos
     `;
     let params = [];
@@ -102,7 +119,7 @@ router.get('/', async (req, res) => {
     }
 
     if (showLowStock) {
-        conditions.push('((stock_total > 0 AND stock_minimo_alerta IS NOT NULL AND stock_minimo_alerta > 0 AND stock_total <= stock_minimo_alerta) OR (stock_total <= 0 AND fecha_ultima_entrada IS NOT NULL))');
+        conditions.push(LOW_STOCK_SQL_CONDITION);
     }
 
     if (conditions.length > 0) {
@@ -152,7 +169,7 @@ router.get('/estadisticas', requireAdmin, async (req, res) => {
         const query = `
             SELECT 
                 COUNT(*) as total,
-                SUM(CASE WHEN (stock_total > 0 AND stock_minimo_alerta IS NOT NULL AND stock_minimo_alerta > 0 AND stock_total <= stock_minimo_alerta) OR (stock_total <= 0 AND fecha_ultima_entrada IS NOT NULL) THEN 1 ELSE 0 END) as stock_bajo,
+                SUM(CASE WHEN ${LOW_STOCK_SQL_CONDITION} THEN 1 ELSE 0 END) as stock_bajo,
                 SUM(CASE WHEN fecha_vencimiento < CURRENT_DATE THEN 1 ELSE 0 END) as vencidos,
                 SUM(CASE WHEN fecha_vencimiento IS NOT NULL AND fecha_vencimiento >= CURRENT_DATE AND fecha_vencimiento <= (CURRENT_DATE + (COALESCE(dias_alerta_vencimiento, 0) || ' days')::INTERVAL) THEN 1 ELSE 0 END) as por_vencer,
                 SUM(CASE WHEN venta_exclusiva_sobre = true THEN 1 ELSE 0 END) as exclusivos_sobre,
@@ -582,12 +599,7 @@ router.get('/alertas/stock-bajo', requireAdmin, async (req, res) => {
                 stock_minimo_alerta,
                 (stock_total - COALESCE(stock_minimo_alerta, 0)) as diferencia
             FROM productos 
-            WHERE (stock_total > 0
-                   AND stock_minimo_alerta IS NOT NULL
-                   AND stock_minimo_alerta > 0
-                   AND stock_total <= stock_minimo_alerta)
-               OR (stock_total <= 0
-                   AND fecha_ultima_entrada IS NOT NULL)
+            WHERE ${LOW_STOCK_SQL_CONDITION}
             ORDER BY diferencia ASC, nombre ASC
         `;
         

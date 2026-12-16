@@ -2,18 +2,23 @@
 const assert = require('node:assert/strict');
 const productosModule = require('../routes/productos');
 
-test('producto de base vieja con stock 0, sin minimo y sin entradas no aparece como faltante', () => {
-  const producto = { stock_total: 0, stock_minimo_alerta: null, fecha_vencimiento: null };
+test('producto de base vieja con stock 0, sin minimo, sin entradas, sin ventas y sin creador no aparece como faltante', () => {
+  const producto = { stock_total: 0, stock_minimo_alerta: null, fecha_vencimiento: null, creado_por: null };
   assert.equal(productosModule.shouldShowInLowStockList(producto), false);
 });
 
-test('producto con stock 0, minimo configurado pero sin entradas no aparece como faltante', () => {
-  const producto = { stock_total: 0, stock_minimo_alerta: 5, fecha_ultima_entrada: null };
-  assert.equal(productosModule.shouldShowInLowStockList(producto), false);
+test('producto con stock 0, sin minimo pero creado en la app aparece como faltante', () => {
+  const producto = { stock_total: 0, stock_minimo_alerta: null, creado_por: 'admin' };
+  assert.equal(productosModule.shouldShowInLowStockList(producto), true);
 });
 
-test('producto con stock 0, gestionado con entradas aparece como faltante aunque no tenga minimo', () => {
-  const producto = { stock_total: 0, stock_minimo_alerta: null, fecha_ultima_entrada: '2026-12-09T10:00:00Z' };
+test('producto con stock 0, sin minimo pero con ventas aparece como faltante', () => {
+  const producto = { stock_total: 0, stock_minimo_alerta: null, tiene_ventas: true };
+  assert.equal(productosModule.shouldShowInLowStockList(producto), true);
+});
+
+test('producto con stock 0, sin minimo pero con entradas de stock aparece como faltante', () => {
+  const producto = { stock_total: 0, stock_minimo_alerta: null, tiene_entradas: true };
   assert.equal(productosModule.shouldShowInLowStockList(producto), true);
 });
 
@@ -22,8 +27,8 @@ test('producto con stock 0, minimo configurado y con entrada registrada aparece 
   assert.equal(productosModule.shouldShowInLowStockList(producto), true);
 });
 
-test('producto con stock negativo y entradas aparece como faltante', () => {
-  const producto = { stock_total: -2, stock_minimo_alerta: null, fecha_ultima_entrada: '2026-12-09T10:00:00Z' };
+test('producto con stock negativo creado en la app aparece como faltante', () => {
+  const producto = { stock_total: -2, stock_minimo_alerta: null, creado_por: 'admin' };
   assert.equal(productosModule.shouldShowInLowStockList(producto), true);
 });
 
@@ -49,5 +54,10 @@ test('producto con stock mayor a 0 y minimo 0 no aparece como faltante', () => {
 
 test('producto con stock mayor a 0 y sin minimo no aparece como faltante', () => {
   const producto = { stock_total: 3, stock_minimo_alerta: null, fecha_ultima_entrada: null };
+  assert.equal(productosModule.shouldShowInLowStockList(producto), false);
+});
+
+test('producto con creado_por vacio no cuenta como ingresado en la app', () => {
+  const producto = { stock_total: 0, stock_minimo_alerta: 5, creado_por: '   ' };
   assert.equal(productosModule.shouldShowInLowStockList(producto), false);
 });
