@@ -1121,3 +1121,22 @@ Regla final implementada en `routes/productos.js` y `fronted/src/pages/ProductTa
 **Riesgos / notas:**
 - Si el cliente usa otro texto distinto a "c" o que no contenga "Conga" para referirse a Conga, no se sumara; avisar si aparece otra variante.
 - El origen queda fijo en "Millo" en los traslados nuevos. Si algun dia necesitan otro origen, habria que volver a mostrar el campo o hacerlo seleccionable.
+
+### 2026-12-16 - Revisión de sincronización diaria con Supabase
+
+**Diagnóstico:** la sincronización nocturna de `puerto_millo` estaba fallando desde el 15-dic:
+- `logs/supabase-sync.log`: `ERROR DE SINCRONIZACION: column "costo_unitario" of relation "detalle_venta" does not exist` (15-dic 21:56).
+- `puerto_millo.sync_control`: ids 12 y 13 en `ERROR` por la misma causa; el último `OK` era del 15-dic 03:09 UTC.
+- Causa: la columna `detalle_venta.costo_unitario` existe en la BD local y en la migración `migrations/20261202_detalle_venta_costo_unitario.sql`, pero nunca se aplicó al esquema `puerto_millo` de Supabase. Mientras `detalle_venta` tenía 0 filas la copia no intentaba insertar esa columna; al aparecer la primera venta con detalle, la sincronización falló. Los scripts `sync-supabase.bat` / `sync-supabase-puerto-millo.bat` solo ejecutaban el sync, no las migraciones.
+- Comparación de columnas local vs Supabase: la única diferencia era `detalle_venta.costo_unitario`.
+
+**Acciones realizadas:**
+- Se limpiaron los datos de prueba locales que habíamos dejado (productos `PRUEBA-CAJA-UI`, `PRUEBA-AMBOS-MODOS`, venta de prueba id 1 y 6 traslados demo `PRUEBA_VISTA`). La BD local quedó en 2430 productos, 0 ventas, 0 detalle, 0 entradas (igual que el último espejo sano).
+- `npm run db:migrate:supabase`: aplicó `20261108_users_security.sql` y `20261202_detalle_venta_costo_unitario.sql` en `puerto_millo`. Ahora `puerto_millo.detalle_venta.costo_unitario` existe.
+- `npm run db:supabase:sync`: sincronización completa OK (usuarios 3, productos 2430, ventas 0, detalle 0, entradas 0, gastos 0); `sync_control` id 14 en `OK`.
+- `scripts/sync-supabase.bat` y `scripts/sync-supabase-puerto-millo.bat`: ahora ejecutan `scripts/migrate.js supabase` antes del sync; si la migración falla, cortan con código 1. Probado `sync-supabase-puerto-millo.bat`: código 0.
+
+**Notas / pendiente:**
+- El proyecto Supabase de Conga es otro (no accesible desde el `.env` de este PC). Si su esquema `public.detalle_venta` tampoco tiene `costo_unitario`, hay que ejecutar `npm run db:migrate:supabase` en el PC de Conga (o aplicar `migrations/20261202_detalle_venta_costo_unitario.sql` en su SQL Editor); de lo contrario su sync nocturno fallará igual cuando haya ventas con detalle.
+- Los scripts `.bat` de sync solo corren en las PCs con la tarea programada; si alguna PC usa solo `ACTUALIZAR-DESDE-GIT.bat`, esa actualización no aplica migraciones a Supabase (el auto-deploy sí).
+- La próxima ejecución automática de esta PC (21:00) ya debería quedar en `OK`.
