@@ -40,7 +40,10 @@ function shouldShowInLowStockList(producto) {
     if (!producto) return false;
 
     const stockTotal = Number(producto.stock_total) || 0;
-    if (stockTotal <= 0) return true;
+    const tieneEntrada = producto.fecha_ultima_entrada !== null && producto.fecha_ultima_entrada !== undefined && producto.fecha_ultima_entrada !== '';
+
+    // Solo productos que el usuario esta gestionando: con stock actual o con entradas registradas.
+    if (stockTotal <= 0) return tieneEntrada;
 
     const rawMin = producto.stock_minimo_alerta;
     if (rawMin === null || rawMin === undefined || rawMin === '') return false;
@@ -99,7 +102,7 @@ router.get('/', async (req, res) => {
     }
 
     if (showLowStock) {
-        conditions.push('(stock_total <= 0 OR (stock_minimo_alerta IS NOT NULL AND stock_minimo_alerta > 0 AND stock_total <= stock_minimo_alerta))');
+        conditions.push('((stock_total > 0 AND stock_minimo_alerta IS NOT NULL AND stock_minimo_alerta > 0 AND stock_total <= stock_minimo_alerta) OR (stock_total <= 0 AND fecha_ultima_entrada IS NOT NULL))');
     }
 
     if (conditions.length > 0) {
@@ -149,7 +152,7 @@ router.get('/estadisticas', requireAdmin, async (req, res) => {
         const query = `
             SELECT 
                 COUNT(*) as total,
-                SUM(CASE WHEN stock_total <= 0 OR (stock_minimo_alerta IS NOT NULL AND stock_minimo_alerta > 0 AND stock_total <= stock_minimo_alerta) THEN 1 ELSE 0 END) as stock_bajo,
+                SUM(CASE WHEN (stock_total > 0 AND stock_minimo_alerta IS NOT NULL AND stock_minimo_alerta > 0 AND stock_total <= stock_minimo_alerta) OR (stock_total <= 0 AND fecha_ultima_entrada IS NOT NULL) THEN 1 ELSE 0 END) as stock_bajo,
                 SUM(CASE WHEN fecha_vencimiento < CURRENT_DATE THEN 1 ELSE 0 END) as vencidos,
                 SUM(CASE WHEN fecha_vencimiento IS NOT NULL AND fecha_vencimiento >= CURRENT_DATE AND fecha_vencimiento <= (CURRENT_DATE + (COALESCE(dias_alerta_vencimiento, 0) || ' days')::INTERVAL) THEN 1 ELSE 0 END) as por_vencer,
                 SUM(CASE WHEN venta_exclusiva_sobre = true THEN 1 ELSE 0 END) as exclusivos_sobre,
@@ -341,6 +344,7 @@ router.post('/', requireAdmin, async (req, res) => {
                     margen_sobre = $16, margen_caja = $17,
                     venta_exclusiva_sobre = $18, cantidad_solo_sobre = $19, precio_solo_sobre = $20, margen_solo_sobre = $21,
                     venta_exclusiva_caja = $22, cantidad_solo_caja = $23, precio_solo_caja = $24, margen_solo_caja = $25,
+                    fecha_ultima_entrada = CASE WHEN $4 > 0 AND fecha_ultima_entrada IS NULL THEN NOW() ELSE fecha_ultima_entrada END,
                     fecha_modificacion = NOW(), modificado_por = $26
                 WHERE id = $27
                 RETURNING id
@@ -375,8 +379,8 @@ router.post('/', requireAdmin, async (req, res) => {
                     margen_sobre, margen_caja,
                     venta_exclusiva_sobre, cantidad_solo_sobre, precio_solo_sobre, margen_solo_sobre,
                     venta_exclusiva_caja, cantidad_solo_caja, precio_solo_caja, margen_solo_caja,
-                    fecha_creacion, fecha_modificacion, creado_por, modificado_por
-                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, NOW(), NOW(), $28, $29)
+                    fecha_creacion, fecha_modificacion, creado_por, modificado_por, fecha_ultima_entrada
+                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, NOW(), NOW(), $28, $29, CASE WHEN $6 > 0 THEN NOW() ELSE NULL END)
                 RETURNING id
             `;
 
@@ -472,6 +476,7 @@ router.put('/:id', requireAdmin, async (req, res) => {
                 margen_sobre = $17, margen_caja = $18,
                 venta_exclusiva_sobre = $19, cantidad_solo_sobre = $20, precio_solo_sobre = $21, margen_solo_sobre = $22,
                 venta_exclusiva_caja = $23, cantidad_solo_caja = $24, precio_solo_caja = $25, margen_solo_caja = $26,
+                fecha_ultima_entrada = CASE WHEN $5 > 0 AND fecha_ultima_entrada IS NULL THEN NOW() ELSE fecha_ultima_entrada END,
                 fecha_modificacion = NOW(), modificado_por = $27
             WHERE id = $28
         `;
@@ -577,10 +582,12 @@ router.get('/alertas/stock-bajo', requireAdmin, async (req, res) => {
                 stock_minimo_alerta,
                 (stock_total - COALESCE(stock_minimo_alerta, 0)) as diferencia
             FROM productos 
-            WHERE stock_total <= 0
-               OR (stock_minimo_alerta IS NOT NULL
+            WHERE (stock_total > 0
+                   AND stock_minimo_alerta IS NOT NULL
                    AND stock_minimo_alerta > 0
                    AND stock_total <= stock_minimo_alerta)
+               OR (stock_total <= 0
+                   AND fecha_ultima_entrada IS NOT NULL)
             ORDER BY diferencia ASC, nombre ASC
         `;
         

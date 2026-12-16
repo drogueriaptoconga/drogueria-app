@@ -2,18 +2,28 @@
 const assert = require('node:assert/strict');
 const productosModule = require('../routes/productos');
 
-test('producto con stock 0 y sin minimo configurado aparece como faltante', () => {
+test('producto de base vieja con stock 0, sin minimo y sin entradas no aparece como faltante', () => {
   const producto = { stock_total: 0, stock_minimo_alerta: null, fecha_vencimiento: null };
-  assert.equal(productosModule.shouldShowInLowStockList(producto), true);
+  assert.equal(productosModule.shouldShowInLowStockList(producto), false);
 });
 
-test('producto con stock 0 y minimo configurado aparece como faltante aunque no tenga entradas', () => {
+test('producto con stock 0, minimo configurado pero sin entradas no aparece como faltante', () => {
   const producto = { stock_total: 0, stock_minimo_alerta: 5, fecha_ultima_entrada: null };
+  assert.equal(productosModule.shouldShowInLowStockList(producto), false);
+});
+
+test('producto con stock 0, gestionado con entradas aparece como faltante aunque no tenga minimo', () => {
+  const producto = { stock_total: 0, stock_minimo_alerta: null, fecha_ultima_entrada: '2026-12-09T10:00:00Z' };
   assert.equal(productosModule.shouldShowInLowStockList(producto), true);
 });
 
-test('producto con stock negativo aparece como faltante', () => {
-  const producto = { stock_total: -2, stock_minimo_alerta: null, fecha_ultima_entrada: null };
+test('producto con stock 0, minimo configurado y con entrada registrada aparece como faltante', () => {
+  const producto = { stock_total: 0, stock_minimo_alerta: 5, fecha_ultima_entrada: '2026-12-09T10:00:00Z' };
+  assert.equal(productosModule.shouldShowInLowStockList(producto), true);
+});
+
+test('producto con stock negativo y entradas aparece como faltante', () => {
+  const producto = { stock_total: -2, stock_minimo_alerta: null, fecha_ultima_entrada: '2026-12-09T10:00:00Z' };
   assert.equal(productosModule.shouldShowInLowStockList(producto), true);
 });
 
@@ -37,7 +47,7 @@ test('producto con stock mayor a 0 y minimo 0 no aparece como faltante', () => {
   assert.equal(productosModule.shouldShowInLowStockList(producto), false);
 });
 
-test('producto con stock 0 y minimo 0 aparece como faltante', () => {
-  const producto = { stock_total: 0, stock_minimo_alerta: 0, fecha_ultima_entrada: '2026-12-09T10:00:00Z' };
-  assert.equal(productosModule.shouldShowInLowStockList(producto), true);
+test('producto con stock mayor a 0 y sin minimo no aparece como faltante', () => {
+  const producto = { stock_total: 3, stock_minimo_alerta: null, fecha_ultima_entrada: null };
+  assert.equal(productosModule.shouldShowInLowStockList(producto), false);
 });

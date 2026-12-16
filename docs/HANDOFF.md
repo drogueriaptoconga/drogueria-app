@@ -1007,3 +1007,17 @@ ode_modules) para poder enlazarla al vault de Obsidian sin indexar dependencias.
 - Traslados: en la API local el total y el filtro por fecha suman bien; pedir al cliente que indique que es "el efectivo" y cual filtro no le aplica, con un ejemplo o captura.
 - Respaldo: en local genera el `.dump`; si en Millo sigue fallando, pedir el mensaje exacto del error o confirmar si el archivo queda en Descargas.
 - Productos nuevos: pedir la frase completa del punto 5 (se lee "...se cruza con ...") y confirmar si sigue pasando con la ultima version.
+
+**Ajuste segun respuesta del cliente (misma fecha):** el cliente confirmo que "faltantes" es el boton **Stock Bajo** en Productos y que quiere que aparezcan **solo los productos que el va ingresando y gestionando**, no toda la base vieja.
+
+Regla final implementada en `routes/productos.js` y `fronted/src/pages/ProductTable.js`:
+- Producto con **stock > 0**: aparece solo si tiene `stock_minimo_alerta > 0` y `stock_total <= stock_minimo_alerta`.
+- Producto con **stock <= 0**: aparece solo si tiene entradas registradas (`fecha_ultima_entrada IS NOT NULL`), aunque no tenga minimo configurado.
+- Productos de base vieja con stock 0 y sin entradas no aparecen.
+- Al crear o actualizar un producto con stock > 0 se guarda `fecha_ultima_entrada` si estaba vacia, para que si luego llega a 0 siga contando como producto gestionado.
+- Se actualizo tambien el contador `stock_bajo` de `/api/productos/estadisticas` y `/api/productos/alertas/stock-bajo`.
+
+**Validacion del ajuste:**
+- `node --test "test/*.test.js"` -> 44/44 OK.
+- `npm run build` en `fronted` -> OK.
+- Prueba real contra la API local con 4 productos temporales (luego eliminados): stock 0 + minimo 5 sin entradas -> NO aparece; stock 5 + minimo 10 -> SI aparece; stock 3 sin minimo -> NO aparece; producto creado con stock 5, luego actualizado a stock 0 sin minimo -> SI aparece (conserva `fecha_ultima_entrada`).
