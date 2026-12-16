@@ -1,0 +1,6 @@
+Prueba de actualizacion automatica desde GitHub.
+
+Fecha: 2026-12-16
+Objetivo: confirmar que el PC de Puerto Millo recibe los commits al ejecutar ACTUALIZAR-DESDE-GIT.bat.
+
+Si este archivo aparece en la carpeta C:\Users\<usuario>\drogueria-app\docs, la actualizacion desde Git funciono correctamente.
