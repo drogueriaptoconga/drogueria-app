@@ -12,6 +12,32 @@ Bitácora de lo que vamos observando al probar la app. **No borrar entradas ante
 
 ---
 
+## Resumen ejecutivo (actualizado 2026-12-16)
+
+**Estado general de la aplicación:** operativa y consistente en los flujos principales (ventas, stock, entradas, traslados, faltantes y reportes). La base de datos real de Millo (`drogueria_millo`, 2.959 productos, 203 ventas, 268 detalles, 47 entradas, 3 usuarios) cuadra con las consultas SQL directas en la mayoría de los módulos.
+
+**Lo que requiere atención primero (correcciones, no mejoras):**
+1. `OBS-01` Filtro de hora ignorado en Ventas por Vendedor (Alta).
+2. `OBS-02` Ganancia inconsistente en Ventas por Vendedor vs Resumen/Historial (Alta).
+3. `OBS-03` Datos heredados de productos exclusivos / 6 productos sin modo de venta (Alta, datos).
+4. `OBS-04` Búsqueda del POS muestra `$0` y no muestra insignias de exclusivos (Media/Alta UX).
+5. `OBS-05` Etiqueta “Periodo” en Reportes muestra un día antes (Baja/Media visual).
+
+**Lo que más valor le puede dar al negocio (mejoras):** convertir Faltantes en pedido de compra exportable, resumen diario automático al dueño, estado del respaldo/Supabase visible, mejorar el Punto de Venta (stock/precio/atajos), unificar marca y UX, y reportes de rotación/capital quieto. Ver roadmap por fases al final del documento.
+
+**Decisión actual:** no implementar nada todavía; esperar priorización del cliente. Este documento es la fuente de verdad de hallazgos, propuestas y backlog.
+
+### Índice del documento
+
+1. Cómo usar este archivo.
+2. Resumen ejecutivo e índice (esta sección).
+3. 2026-12-16 — Pruebas completas con base real de Millo (solo lectura): hallazgos, observaciones menores, verificado OK y pendientes operativos.
+4. Mejoras propuestas para el cliente (rápidas / medianas / mayores).
+5. 2026-12-16 — Auditoría ampliada: doctor técnico + UX/diseño + marketing.
+6. 2026-12-16 — Cierre profesional: registro consolidado de hallazgos, línea base de rendimiento, riesgos y continuidad, roadmap por fases, backlog de mejoras futuras, criterios de aceptación y changelog.
+
+---
+
 ## 2026-12-16 — Pruebas completas con base real de Millo (solo lectura)
 
 **Contexto:** base local `drogueria_millo` restaurada del respaldo `drogueria_backup_2026-12-16T18-02-45-799Z.dump`.
@@ -236,3 +262,149 @@ Revisión adicional de código, datos reales (`drogueria_millo`) y pantallas de 
 - Los problemas urgentes son **de consistencia en reportes** (hora y ganancia en Ventas por Vendedor) y **de datos heredados** (producto 2028, productos sin modo, valores viejos de exclusivos).
 - Las mayores oportunidades de **experiencia y marketing** están en convertir Faltantes en una herramienta de pedido a proveedor, automatizar el resumen diario, unificar la marca/UX y hacer más rápido el Punto de Venta.
 - Siguiente paso recomendado: presentar al cliente los hallazgos (puntos 1–5) como correcciones incluidas y las mejoras (puntos 6–14) como opciones priorizadas para que elija.
+
+---
+
+## 2026-12-16 — Cierre profesional (documento consolidado)
+
+> Esta sección consolida todo lo anterior con criterios de severidad, línea base de rendimiento, riesgos operativos, roadmap por fases, backlog de mejoras futuras y criterios de aceptación. **No se modificó código de la aplicación.**
+
+### Escala de severidad y estados
+
+| Severidad | Significado |
+|---|---|
+| Crítica | Bloquea la operación, expone datos o hace perder dinero/información. |
+| Alta | Afecta cifras para decidir, impide vender un producto o deja datos sin control. |
+| Media | Afecta productividad/confianza; hay una forma de trabajar alrededor. |
+| Baja | Cosmético, consistencia menor o caso borde poco frecuente. |
+
+Estados: `[ ] pendiente` · `[~] en revisión` · `[x] corregido / verificado` · `[>] descartado / no aplica`.
+
+### Registro consolidado de hallazgos
+
+| ID | Severidad | Área | Hallazgo | Evidencia / resumen | Estado |
+|---|---|---|---|---|---|
+| OBS-01 | Alta | Reportes | Filtro de hora ignorado en Ventas por Vendedor | 16/12 11:00–11:59 devuelve 9 ventas/$42.200 (todo el día) vs 2 ventas/$9.200 SQL; regex con doble barra en `routes/reportes.js` `normalizeTime` | `[ ]` |
+| OBS-02 | Alta | Reportes | Ganancia distinta en Ventas por Vendedor | $490.797 vs $498.506,75 en Resumen/Historial (-$7.709,75); recalcula con costo actual en vez de `detalle_venta.costo_unitario`; venta #100 Solo Caja explica $7.095 | `[ ]` |
+| OBS-03 | Alta (datos) | Productos | Producto exclusivo caja sin sobres por caja | id 2028 / código 7703153028695 con `cantidad_solo_caja = 0`; el POS no ofrece “Solo Caja” y no se puede vender. Además: 6 productos sin ningún modo de venta (ids 767, 780, 781, 798, 801, 806), 8 exclusivos caja con `cantidad_solo_caja = stock_total`, 108 exclusivos sobre con `cantidad_solo_sobre > 1` | `[ ]` |
+| OBS-04 | Media/Alta | Punto de Venta | Búsqueda muestra `$0` y no muestra insignias de exclusivos | `PuntoDeVenta.js` usa `product.solo_sobre/solo_caja` (campos inexistentes en la API) y `precio_unidad`; 169 productos exclusivos y 19 con stock y `precio_unidad = 0` | `[ ]` |
+| OBS-05 | Media | Reportes (UI) | Etiqueta “Periodo” muestra un día antes | Inputs 01/12–16/12/2026, rótulo 30/11–15/12/2026; `formatDate` parsea `YYYY-MM-DD` como UTC y en Bogotá resta un día; los cálculos sí usan el rango correcto | `[ ]` |
+| OBS-06 | Media | Reportes/BD | Riesgo de zona horaria si PostgreSQL no está en America/Bogota | `fecha_venta`/`fecha_entrada` son `timestamp without time zone` y se convierten con `AT TIME ZONE 'America/Bogota'`; en una sesión UTC (p. ej. Supabase) las ventas de la noche podrían caer en otro día. Verificar `SHOW timezone;` en Millo | `[ ]` |
+| OBS-07 | Baja/Media | Productos | Alertas de vencimiento con ventana fija de 7 días | `GET /productos/alertas/vencimientos` ignora `dias_alerta_vencimiento` y limita a 10; el filtro “Por Vencer” sí usa la regla por producto | `[ ]` |
+| OBS-08 | Baja | Reportes/API | `/reportes/resumen` con una sola fecha aplica filtros parciales | Ventas sí filtra; gastos, inversión y traslados solo cuando llegan `startDate` y `endDate` juntas | `[ ]` |
+| OBS-09 | Baja | Traslados/API | Endpoints secundarios muestran destino “c” | `/reportes/traslados-detalle` y `/historial/traslados_detallado` devuelven “c” en 6 traslados viejos; las rutas principales ya normalizan a “Conga”. Sin uso actual en UI | `[ ]` |
+| OBS-10 | Media | Rendimiento | Listas grandes sin paginación/virtualización | `/productos` devuelve ~2,8 MB y la tabla renderiza 2.959 filas; Faltantes 611 filas (~584 KB); búsqueda con overlay global “Procesando…” en cada tecleo | `[ ]` |
+| OBS-11 | Baja | Backend/Calidad | Deuda técnica conocida | `db.pool.connect()` fuera de `try` en ventas/entradas/traslados; `PUT /productos/:id` sin verificar `rowCount`; sesiones en memoria; `App.test.js` falla por `react-router/dom`; sin pruebas E2E | `[ ]` |
+| OBS-12 | Baja | Datos/Reportes | Observaciones menores de cálculos | `ganancia_potencial` $13.591.088 con 24 productos de margen potencial negativo (endpoint no visible en UI); redondeo diario suma $498.508 vs $498.506,75; venta histórica #100 Solo Caja con costo guardado de la regla anterior ($17.905 vs $35.810) | `[ ]` |
+| OBS-13 | Media | UX/Diseño | Marca, navegación y consistencia visual | Login verde cuidado vs Navbar gris “Droguería App”; emojis mezclados con SVG; Navbar sin ruta activa y saturado; solo 9 media queries; vocabulario “Stock Bajo” vs “Faltantes”; formulario de producto largo; `alert/confirm` nativos; accesibilidad y PWA por revisar | `[ ]` |
+
+### Línea base de rendimiento (medido en local, 3 repeticiones, base real `drogueria_millo`)
+
+Backend local en el mismo PC (no representa latencia de red ni de un PC más lento).
+
+| Endpoint | Estado | Mediana | Tamaño respuesta |
+|---|---|---|---|
+| `POST /api/auth/login` | 200 | 171 ms (1 muestra) | — |
+| `GET /api/productos` | 200 | 75 ms | 2.815.317 bytes (~2,8 MB) |
+| `GET /api/productos?lowStock=true` | 200 | 21 ms | 583.658 bytes (~584 KB) |
+| `GET /api/productos/estadisticas` | 200 | 63 ms | 117 bytes |
+| `GET /api/reportes/resumen` (rango con datos) | 200 | 11 ms | 354 bytes |
+| `GET /api/reportes/ventas_por_vendedor` (rango) | 200 | 39 ms | 344 bytes |
+| `GET /api/reportes/ganancia_diaria` | 200 | 4 ms | 223 bytes |
+| `GET /api/historial/ventas_detallado` (rango) | 200 | 9 ms | 128.127 bytes (~128 KB) |
+| `GET /api/traslados/estadisticas` (rango) | 200 | 2 ms | 284 bytes |
+| `GET /api/entradas/estadisticas` | 200 | 2 ms | 97 bytes |
+| `GET /api/backup/diagnostico` | 200 | 70 ms | 371 bytes |
+| `GET /api/version` | 200 | 72 ms | 57 bytes |
+
+Frontend: build de `react-scripts` con main JS de ~231 kB gzip y CSS de ~10,3 kB gzip. Conclusión: el backend responde rápido; el punto a vigilar es el **tamaño de respuesta y renderizado** de listas completas, no la velocidad de consulta.
+
+### Riesgos y continuidad operativa
+
+- `[ ]` **Punto único de falla:** la operación vive en la base local del PC de Millo. El espejo Supabase es diario y depende de que la tarea programada corra (PC encendido y sesión de Windows iniciada); si el PC falla antes del sync se pierde lo del día. Acciones: confirmar primera sync desde Millo, activar respaldos locales automáticos con retención (varios días), copia fuera del PC (OneDrive/USB), prueba de restauración periódica y alerta visible si el último sync falló.
+- `[ ]` **Este PC es solo de pruebas:** tarea de sync deshabilitada y `SUPABASE_SYNC_ENABLED=false`. No volver a activar sync hacia `puerto_millo` desde aquí.
+- `[ ]` **Zona horaria:** verificar `SHOW timezone;` en Millo y en Supabase antes de usar reportes por día en la nube.
+- `[ ]` **Sesiones en memoria:** un reinicio del backend cierra todas las sesiones (no hay pérdida de datos); documentar para el usuario.
+- `[ ]` **Seguridad/red:** CORS limitado a `http://localhost:3000`; la app está pensada para uso local. No exponer el backend a internet sin HTTPS/túnel y revisión de autenticación. Los roles actuales (admin/vendedor) ocultan costos al vendedor; mantener esa regla al agregar funciones.
+- `[ ]` **Calidad:** sin CI ni pruebas E2E; corregir el test del frontend (`react-router/dom`) y agregar pruebas de humo de pantallas y de los endpoints de reportes.
+- `[ ]` **Datos heredados:** los productos viejos y configuraciones exclusivas incompletas pueden seguir generando confusión en faltantes y POS; conviene una limpieza guiada con el cliente y registrar qué se corrigió.
+
+### Roadmap recomendado por fases
+
+| Fase | Objetivo | Incluye | Esfuerzo | Impacto |
+|---|---|---|---|---|
+| Fase 0 — Correcciones | Dejar cifras y venta confiables | OBS-01, OBS-02, OBS-03 (datos), OBS-04, OBS-05; renombrar “Stock Bajo” a “Faltantes” y filtros Agotados/Bajo mínimo | S/M | Alto |
+| Fase 1 — Confianza y estabilidad | Que el dueño pueda confiar en la app y en el respaldo | Estado de último respaldo/Supabase en la app; verificación de sync desde Millo y prueba de restauración; revisar zona horaria; corregir alertas de vencimiento (OBS-07) y filtros parciales (OBS-08); paginación/virtualización de listas; toasts/modales propios; CI + E2E básicos | M | Alto |
+| Fase 2 — Productividad diaria | Ahorrar tiempo en mostrador y compras | Faltantes → pedido de compra exportable (WhatsApp/Excel/PDF); POS con stock/precio/insignias correctas, atajos y botones de efectivo; rediseño del formulario de producto; unificación de marca/Navbar; categorías/laboratorio; proveedores | M | Alto |
+| Fase 3 — Crecimiento comercial | Más control y valor para el negocio | Resumen diario automático al dueño; inteligencia de inventario (rotación, capital quieto, reposición sugerida); clientes/fidelización; promociones/combos; metas y comisiones de vendedores; facturación/ticket térmico y envío; PWA/móvil | M/L | Alto |
+| Fase 4 — Expansión e innovación | Escalar y diferenciarse | Multi-sucursal consolidado; lotes y vencimientos FEFO; control de pagos/cobros de traslados; alertas predictivas por temporada; automatización WhatsApp; monitoreo/alertas externas; requisitos regulatorios aplicables | L | Medio/Alto |
+
+### Backlog de mejoras futuras (ideas adicionales para evaluar)
+
+**Inventario y compras**
+- `[ ]` Lotes y vencimientos por lote con salida FEFO (primero vence, primero sale) y alertas escalonadas configurables.
+- `[ ]` Proveedores y órdenes de compra: historial de costos por proveedor, comparativa de precios, cuentas por pagar y recepción parcial.
+- `[ ]` Productos inactivos/archivados para ocultar descontinuados y acelerar búsquedas/faltantes.
+- `[ ]` Categorías, laboratorio y principio activo como campos/filtros de producto.
+- `[ ]` Generación e impresión de etiquetas con código de barras para productos sin código o fraccionados.
+- `[ ]` Importación/exportación masiva de catálogo y stock en Excel/CSV.
+
+**Ventas y clientes**
+- `[ ]` Base de clientes con historial de compras, notas y recordatorios (con política de privacidad).
+- `[ ]` Programa de puntos/fidelización, cupones y promociones por temporada.
+- `[ ]` Descuentos autorizados (por porcentaje o valor) con registro de quién autorizó y control de margen.
+- `[ ]` Combos/packs y precios por volumen.
+- `[ ]` Apartados/pedidos y devoluciones/notas crédito.
+- `[ ]` Facturación electrónica DIAN / resolución POS / ticket térmico / envío por WhatsApp o correo (validar requisitos con contador).
+- `[ ]` Cotizaciones/presupuestos imprimibles.
+
+**Analítica y control de gestión**
+- `[ ]` Dashboard ejecutivo con metas mensuales, comparativo mes anterior, ticket promedio, ventas por hora/día y top productos.
+- `[ ]` Reporte de rotación, productos sin venta (capital quieto) y margen por categoría/laboratorio.
+- `[ ]` Sugerencia de cantidad de reposición según velocidad de venta y stock mínimo.
+- `[ ]` Exportar todos los reportes a Excel/PDF y programar envíos por correo/WhatsApp.
+- `[ ]` Cierre de caja por turno con arqueo de efectivo, gastos y diferencia.
+
+**Equipo y seguridad**
+- `[ ]` Metas, comisiones y ranking por vendedor.
+- `[ ]` Permisos granulares por módulo/acción y por punto de venta.
+- `[ ]` Auditoría de cambios sensibles (precios, stock, anulaciones, descuentos).
+- `[ ]` 2FA opcional para admin, política de bloqueo por intentos y expiración de sesión configurable.
+- `[ ]` Monitoreo de salud (`/health`), rotación de logs y alertas si el backend o el sync fallan.
+
+**Plataforma y calidad**
+- `[ ]` PWA instalable con caché offline básica para consulta cuando falla internet.
+- `[ ]` Diseño 100% responsive para tablet/celular y acceso seguro desde red local/remota.
+- `[ ]` Multi-sucursal con consolidado y sincronización en tiempo real (si el negocio crece).
+- `[ ]` Pruebas E2E de pantallas críticas, CI en GitHub Actions, lint/format consistente y changelog/versionado.
+- `[ ]` Entorno demo separado para capacitación sin tocar datos reales.
+
+**Experiencia y marca**
+- `[ ]` Sistema de diseño (tokens de color, tipografía, botones, tablas y modales) alineado con la marca del Login.
+- `[ ]` Onboarding interactivo y centro de ayuda contextual en español.
+- `[ ]` Atajos de teclado y modo de alto contraste/accesibilidad WCAG AA.
+- `[ ]` “Modo dueño”: vista resumida con KPIs, faltantes críticos, vencimientos y estado del respaldo al iniciar sesión.
+
+**Marco legal / regulatorio (validar con contador y abogado; no es asesoría legal)**
+- `[ ]` Requisitos de facturación electrónica/POS vigentes en Colombia.
+- `[ ]` Tratamiento de datos personales de clientes (Ley 1581 de 2012 y normas concordantes) si se implementa módulo de clientes.
+- `[ ]` Trazabilidad de medicamentos de control especial o regulados, si aplica al negocio.
+
+### Criterios de aceptación para futuras correcciones (Definition of Done)
+
+- `[ ]` Reproducir el hallazgo con un caso concreto y dejarlo documentado en este archivo (ID, evidencia, fecha).
+- `[ ]` Corregir sin romper los flujos existentes; mantener compatibilidad con datos heredados.
+- `[ ]` Ejecutar `node --check` en los archivos tocados, `node --test "test/*.test.js"` (49/49 o más) y `npm run build` en `fronted`.
+- `[ ]` Probar contra la base real restaurada `drogueria_millo` (solo lectura) y, si es posible, en el PC de Millo.
+- `[ ]` Actualizar `docs/HANDOFF.md`, `docs/OBSERVACIONES.md` (cambiar estado a `[x]` con fecha) y `AGENTS.md` si cambia una regla de negocio.
+- `[ ]` Hacer commit y push a `origin/main`; avisar al usuario el commit corto para verificar con `/api/version` o la barra superior.
+- `[ ]` Verificar que el respaldo y la sincronización sigan funcionando después del cambio.
+
+### Changelog de este documento
+
+| Versión | Fecha | Cambio |
+|---|---|---|
+| v1 | 2026-12-16 | Creación de la bitácora y resultados de las pruebas completas con la base real `drogueria_millo`. |
+| v2 | 2026-12-16 | Sección de mejoras propuestas para el cliente (rápidas, medianas y mayores). |
+| v3 | 2026-12-16 | Auditoría ampliada: doctor técnico, UX/diseño y marketing, con priorización. |
+| v4 | 2026-12-16 | Cierre profesional: resumen ejecutivo, registro consolidado con IDs y severidad, línea base de rendimiento, riesgos/continuidad, roadmap por fases, backlog futuro, criterios de aceptación y changelog. |
