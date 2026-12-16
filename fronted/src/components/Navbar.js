@@ -1,6 +1,6 @@
 import API_BASE from '../api';
 // src/components/Navbar.js
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import './Navbar.css';
@@ -10,6 +10,15 @@ const Navbar = ({ currentUser, onLogout }) => {
     const role = (currentUser.role || '').toLowerCase();
     const [isBackingUp, setIsBackingUp] = useState(false);
     const [isSyncing, setIsSyncing] = useState(false);
+    const [appVersion, setAppVersion] = useState('');
+
+    useEffect(() => {
+        axios.get(`${API_BASE}/api/version`)
+            .then(({ data }) => {
+                if (data?.version) setAppVersion(data.version);
+            })
+            .catch(() => {});
+    }, []);
 
     const isAdmin = role === 'admin';
     const showFinancial = isAdmin;
@@ -131,7 +140,10 @@ const Navbar = ({ currentUser, onLogout }) => {
                         <Link to="/usuarios">Usuarios</Link>
                     </li>
                 )}
-                <li className="nav-user">{currentUser.username} ({isAdmin ? 'Admin' : 'Vendedor'})</li>
+                <li className="nav-user">
+                    {currentUser.username} ({isAdmin ? 'Admin' : 'Vendedor'})
+                    {appVersion && <span className="nav-version"> · v{appVersion}</span>}
+                </li>
                 {isAdmin && (
                     <li>
                         <button className="nav-action" type="button" onClick={handleBackup} disabled={isBackingUp}>

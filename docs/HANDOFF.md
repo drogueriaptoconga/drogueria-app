@@ -1072,3 +1072,19 @@ Regla final implementada en `routes/productos.js` y `fronted/src/pages/ProductTa
 - Backend viejo sin reiniciar: el repo actualizado pero el proceso Node sigue con el codigo anterior; hay que cerrar y volver a abrir la app con `iniciar-app.bat`.
 
 **Siguiente paso:** en la PC de Millo ejecutar `node scripts\diagnostico-respaldo.js` dentro de `%USERPROFILE%\drogueria-app` y enviar una foto del resultado; con eso se corrige la causa exacta.
+
+### 2026-12-16 - Version visible para validar actualizaciones en Millo
+
+**Objetivo:** poder confirmar facilmente si un PC recibio los commits, sin tener que abrir Git.
+
+**Cambios:**
+- `server.js`: nuevo endpoint publico `GET /api/version` que devuelve `{ version, fecha }` leyendo el commit corto de Git (`git rev-parse --short HEAD`) y la fecha del ultimo commit. Si git falla devuelve `version: "desconocida"`.
+- `fronted/src/components/Navbar.js`: al cargar consulta `/api/version` y muestra `· v<commit>` junto al usuario en la barra superior.
+- Se agrego antes el commit de prueba `d33cd19` con `docs/PRUEBA-ACTUALIZACION-2026-12-16.txt` para verificar que el `.bat` jala cambios.
+
+**Validacion:**
+- `node --check server.js` -> OK.
+- `GET http://localhost:3009/api/version` -> `{"version":"d33cd19","fecha":"2026-12-16 12:44:17 -0500"}`.
+- `npm run build` en `fronted` -> OK.
+
+**Como validar en Millo:** abrir en el navegador `http://localhost:3001/api/version` (o mirar la barra superior de la app) y comparar el commit corto con el ultimo de `origin/main`. Si coincide, la actualizacion llego; si no, ejecutar el diagnostico de actualizacion.

@@ -2,6 +2,23 @@
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
+const { execFileSync } = require('child_process');
+
+function getAppVersion() {
+    try {
+        const options = {
+            cwd: __dirname,
+            encoding: 'utf8',
+            stdio: ['ignore', 'pipe', 'ignore'],
+            timeout: 3000,
+        };
+        const version = execFileSync('git', ['rev-parse', '--short', 'HEAD'], options).trim();
+        const fecha = execFileSync('git', ['log', '-1', '--format=%ci'], options).trim();
+        return { version, fecha };
+    } catch (error) {
+        return { version: 'desconocida', fecha: null };
+    }
+}
 
 const db = require('./db'); // <-- RUTA CORREGIDA AQUÍ
 const productosRouter = require('./routes/productos');
@@ -56,6 +73,11 @@ app.use(express.json());
 
 app.get('/api/test', (req, res) => {
     res.send('Servidor del backend de la Droguería funcionando!');
+});
+
+// Version desplegada (commit corto de Git). Publico para validar actualizaciones.
+app.get('/api/version', (req, res) => {
+    res.json(getAppVersion());
 });
 
 app.use('/api/auth', authRouter);
