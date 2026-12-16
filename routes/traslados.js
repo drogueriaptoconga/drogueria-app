@@ -47,6 +47,19 @@ function parseTrasladoObservacion(observaciones) {
     };
 }
 
+// El cliente llama "efectivo" a la suma en dinero de lo que sale con destino Conga.
+// Se agrupa por destino (case-insensitive) para tolerar variantes como "Conga", "CONGA" o "Bodega Conga".
+function sumarEfectivoConga(porDestino = []) {
+    return porDestino.reduce((acc, item) => {
+        const destino = String(item?.punto_destino || '');
+        if (!/conga/i.test(destino)) return acc;
+        acc.total_traslados += parseInt(item.total_traslados, 10) || 0;
+        acc.total_unidades += parseInt(item.total_unidades, 10) || 0;
+        acc.total_valor += parseFloat(item.total_valor) || 0;
+        return acc;
+    }, { total_traslados: 0, total_unidades: 0, total_valor: 0 });
+}
+
 async function syncEntradasSequence(client) {
     try {
         const seqResult = await client.query(
@@ -337,6 +350,7 @@ router.get('/estadisticas', requireSellerOrAdmin, async (req, res) => {
                 total_unidades: parseInt(destino.total_unidades) || 0,
                 total_valor: parseFloat(destino.total_valor) || 0,
             }));
+            payload.efectivo_conga = sumarEfectivoConga(payload.por_destino);
         }
 
         res.json(payload);
@@ -416,3 +430,4 @@ module.exports = router;
 module.exports.buildTrasladoObservacion = buildTrasladoObservacion;
 module.exports.parseTrasladoObservacion = parseTrasladoObservacion;
 module.exports.sanitizeTraslado = sanitizeTraslado;
+module.exports.sumarEfectivoConga = sumarEfectivoConga;

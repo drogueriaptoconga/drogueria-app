@@ -67,6 +67,22 @@ test('sanitizeTraslado conserva costos para el admin', () => {
     assert.equal(resultado.valor_traslado, 6000);
 });
 
+test('sumarEfectivoConga suma solo los destinos que corresponden a Conga', () => {
+    const resultado = trasladosModule.sumarEfectivoConga([
+        { punto_destino: 'Conga', total_traslados: 2, total_unidades: 5, total_valor: 12000 },
+        { punto_destino: 'Punto A', total_traslados: 3, total_unidades: 8, total_valor: 30000 },
+        { punto_destino: 'Bodega CONGA', total_traslados: 1, total_unidades: 2, total_valor: 4000 },
+    ]);
+    assert.deepEqual(resultado, { total_traslados: 3, total_unidades: 7, total_valor: 16000 });
+});
+
+test('sumarEfectivoConga devuelve ceros cuando no hay destinos Conga', () => {
+    const resultado = trasladosModule.sumarEfectivoConga([
+        { punto_destino: 'Punto A', total_traslados: 1, total_unidades: 1, total_valor: 1000 },
+    ]);
+    assert.deepEqual(resultado, { total_traslados: 0, total_unidades: 0, total_valor: 0 });
+});
+
 test('sanitizeTraslado oculta costos al vendedor', () => {
     const traslado = {
         id: 1,

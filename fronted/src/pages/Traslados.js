@@ -237,6 +237,12 @@ const Traslados = () => {
                         <span className="numero">{formatCurrency(estadisticas.total_valor_trasladado)}</span>
                     </div>
                 )}
+                {isAdmin && (
+                    <div className="estadistica-card valor-card">
+                        <h3>Efectivo a Conga</h3>
+                        <span className="numero">{formatCurrency(estadisticas.efectivo_conga?.total_valor)}</span>
+                    </div>
+                )}
             </div>
 
             {isAdmin && Array.isArray(estadisticas.por_destino) && estadisticas.por_destino.length > 0 && (

@@ -1021,3 +1021,22 @@ Regla final implementada en `routes/productos.js` y `fronted/src/pages/ProductTa
 - `node --test "test/*.test.js"` -> 44/44 OK.
 - `npm run build` en `fronted` -> OK.
 - Prueba real contra la API local con 4 productos temporales (luego eliminados): stock 0 + minimo 5 sin entradas -> NO aparece; stock 5 + minimo 10 -> SI aparece; stock 3 sin minimo -> NO aparece; producto creado con stock 5, luego actualizado a stock 0 sin minimo -> SI aparece (conserva `fecha_ultima_entrada`).
+
+### 2026-12-16 - Traslados: "efectivo" = suma en dinero de lo que sale a Conga
+
+**Objetivo:** el cliente aclaro que llama "efectivo" a la suma en dinero de lo que sale con destino Conga; el filtro de fechas ya le funciona bien.
+
+**Cambios:**
+- `routes/traslados.js`: en `GET /api/traslados/estadisticas` (solo admin) se agrega `efectivo_conga` con `{ total_traslados, total_unidades, total_valor }`, sumando las filas de `por_destino` cuyo destino contiene "conga" sin distinguir mayusculas/espacios (ej: "Conga", "CONGA", "Bodega Conga"). Nueva funcion pura exportada `sumarEfectivoConga`.
+- `fronted/src/pages/Traslados.js`: nueva tarjeta **"Efectivo a Conga"** en el resumen (solo admin), junto a "Total a cobrar". Respeta el filtro de fechas porque se calcula sobre el mismo `por_destino` filtrado.
+- `test/traslados.test.js`: 2 pruebas nuevas de `sumarEfectivoConga`.
+
+**Validacion:**
+- `node --check routes/traslados.js` -> OK.
+- `node --test test/traslados.test.js` -> 11/11 OK.
+- Prueba real contra la API local con 3 traslados temporales (luego eliminados): "Conga" 2x1000, "Bodega CONGA" 3x2000, "Punto A" 1x500. Todo diciembre: total 8500 y `efectivo_conga` 8000 (2 traslados, 5 unidades). Filtro 01-dic: `efectivo_conga` 2000. Filtro 10-15 dic: `efectivo_conga` 6000 (excluye Punto A).
+- `npm run build` en `fronted` -> OK.
+
+**Riesgos / notas:**
+- El destino se detecta por texto libre (`punto_destino` guardado en `observaciones`); si escriben "Conga" con alguna variante que no contenga esa palabra (ej: "Casa principal"), no se sumara. Conviene que usen siempre "Conga" como destino.
+- Si el cliente se referia a otra cosa con "efectivo", confirmar con la tarjeta nueva.
