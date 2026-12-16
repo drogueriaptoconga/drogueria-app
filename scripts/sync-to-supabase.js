@@ -1,4 +1,5 @@
 const path = require('path');
+const os = require('os');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 
 const { Resolver } = require('dns').promises;
@@ -310,7 +311,7 @@ async function main() {
                 `INSERT INTO "${TARGET_SCHEMA}".sync_control (origen, estado, detalle, filas)
                  VALUES ($1, 'OK', $2, $3::jsonb)`,
                 [
-                    `${process.env.DB_NAME || 'drogueria_app'}@local -> ${TARGET_SCHEMA}`,
+                    `${process.env.DB_NAME || 'drogueria_app'}@${os.hostname()} -> ${TARGET_SCHEMA}`,
                     `Sincronizacion completa en ${TARGET_SCHEMA}`,
                     JSON.stringify(counts),
                 ]
@@ -326,7 +327,7 @@ async function main() {
                     `INSERT INTO "${TARGET_SCHEMA}".sync_control (origen, estado, detalle)
                      VALUES ($1, 'ERROR', $2)`,
                     [
-                        `${process.env.DB_NAME || 'drogueria_app'}@local -> ${TARGET_SCHEMA}`,
+                        `${process.env.DB_NAME || 'drogueria_app'}@${os.hostname()} -> ${TARGET_SCHEMA}`,
                         `[${TARGET_SCHEMA}] ${String(error.message)}`.slice(0, 2000),
                     ]
                 );
