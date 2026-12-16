@@ -1169,3 +1169,9 @@ Un producto aparece en faltantes (boton Stock Bajo) si esta **gestionado** y est
 - Prueba real contra `drogueria_millo` (backend local con `DB_NAME=drogueria_millo`): `GET /api/productos?lowStock=true` -> **611** faltantes (539 agotados + 72 bajo minimo); `estadisticas.stock_bajo` = 611; `alertas/stock-bajo` = 611. La app local quedo abierta en http://localhost:3005/productos (Stock Bajo) mostrando 611.
 
 **Nota:** la base local `drogueria_app` no se toco; la copia real esta en `drogueria_millo`. El backend local quedo apuntando a `drogueria_millo` en el puerto 3001 y el frontend en 3005 (el 3000 esta ocupado por otra app).
+
+### 2026-12-16 - Bitacora de observaciones y propuestas de mejora
+
+- Nuevo archivo `docs/OBSERVACIONES.md`: historial de pruebas y hallazgos (con evidencia y estado `[ ] pendiente`, `[~] en revision`, `[x] corregido`). Se agrego la entrada de las pruebas completas con la base real `drogueria_millo` (hallazgos: filtro por hora en ventas_por_vendedor, inconsistencia de ganancia en ventas_por_vendedor, producto exclusivo caja id 2028 sin cantidad_solo_caja, etiqueta de periodo en Reportes; y observaciones menores).
+- Dentro del mismo archivo se agrego la seccion **"Mejoras propuestas para el cliente (para evaluar, NO implementadas aun)"**: mejoras rapidas (faltantes, Punto de Venta, reportes, respaldo), medianas (traslados multi-producto, entradas, importacion/exportacion, categorias, pedidos a proveedores, cierre de caja) y mayores (cobros de traslados, respaldos locales automaticos, movil, permisos, facturacion).
+- En esta sesion no se modifico codigo de la aplicacion; solo documentacion.
