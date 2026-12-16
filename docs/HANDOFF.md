@@ -975,3 +975,35 @@ ode_modules) para poder enlazarla al vault de Obsidian sin indexar dependencias.
 - `fronted/src/pages/ProductForm.js`: en Venta Exclusiva por Caja el primer campo ahora es **"¿Cuantos sobres trae la caja?"** (obligatorio) y se agrego **"Stock en Sobres"** editable. En Venta Exclusiva por Sobre el stock tambien es editable. Los tres campos de stock comparten `stock_total` y se sincronizan entre si.
 - Verificado en la UI local: editar el stock desde la seccion de caja actualiza el stock principal y la seccion de sobre; el formulario guarda con ambos modos activos y el margen de caja usa los sobres indicados (2 sobres: 28.57%, no 64.29%).
 - Si en Millo se siguen viendo los textos viejos ("Stock Disponible (Cajas)" y "Cada caja = 1 unidad"), la actualizacion no se aplico o el navegador tiene cache: ejecutar `ACTUALIZAR-DESDE-GIT.bat` y recargar con Ctrl+F5.
+
+### 2026-12-16 - Faltantes: reportar todos los productos agotados o bajo minimo
+
+**Objetivo:** el cliente reporto que el modulo de faltantes (boton "Stock Bajo" en Productos) "no reporta todos los faltantes", como el los va ingresando, y que el problema viene de una base vieja.
+
+**Diagnostico:**
+- Los commits `3a5b0ed` y `4ee98c8` (9-dic) habian restringido los faltantes a productos con `stock_minimo_alerta > 0` y con stock "gestionado" (`fecha_ultima_entrada IS NOT NULL OR stock_total > 0`).
+- Eso ocultaba productos con stock en 0 que no tienen minimo configurado o que no tienen entradas registradas, que son justamente los que vienen de la base vieja.
+- La logica original previa al 9-dic si los incluia: `stock_total = 0 OR stock_total <= COALESCE(stock_minimo_alerta, 0)`.
+
+**Cambios:**
+- `routes/productos.js`:
+  - `shouldShowInLowStockList` y `GET /api/productos?lowStock=true`: ahora un producto es faltante si `stock_total <= 0` o si tiene minimo > 0 y `stock_total <= stock_minimo_alerta`. Ya no exige entradas ni minimo para los agotados.
+  - `GET /api/productos/estadisticas`: el contador `stock_bajo` usa la misma condicion.
+  - `GET /api/productos/alertas/stock-bajo`: mismo criterio; `diferencia` usa `COALESCE(stock_minimo_alerta, 0)` y ordena por diferencia.
+- `fronted/src/pages/ProductTable.js`: el filtro y el resaltado de fila/stock usan la misma regla (rojo/⚠ tambien para stock <= 0).
+- `test/stock-low-stock.test.js`: pruebas actualizadas para los faltantes con stock 0 sin minimo, sin entradas, stock negativo y minimo 0.
+- `fronted/src/components/Navbar.js`: el respaldo ahora agrega el enlace al DOM, espera 1 segundo antes de revocar el blob y muestra un aviso con el nombre del archivo descargado ("Respaldo descargado... Revisa la carpeta de Descargas").
+
+**Validacion:**
+- `node --check routes/productos.js` -> OK.
+- `node --test "test/*.test.js"` -> 42/42 OK.
+- Prueba contra la API local (backend reiniciado): `GET /api/productos?lowStock=true` -> 2430; `GET /api/productos/alertas/stock-bajo` -> 2430; `GET /api/productos/estadisticas` -> `stock_bajo=2430` (coincide con la consulta SQL directa).
+- Respaldo local: `GET /api/backup` genero un archivo de 139.718 bytes con cabecera `PGDMP`.
+- Traslados local con 3 filas temporales (1, 10 y 15 de diciembre; destinos Punto A y B): estadisticas de todo diciembre sumaron 8500 (Punto A 2500 + Punto B 6000); filtro 01-dic devolvio solo 1 traslado por 2000; filtro 10-15 devolvio 2. Filas temporales eliminadas.
+- Build del frontend: se ejecuto `npm run build` (ver resultado en el commit).
+
+**Sin probar / pendiente por confirmar con el cliente:**
+- La base real de Millo: con la nueva regla pueden aparecer muchos productos con stock 0 de la base vieja. Confirmar si quiere que aparezcan todos esos o solo los que va gestionando.
+- Traslados: en la API local el total y el filtro por fecha suman bien; pedir al cliente que indique que es "el efectivo" y cual filtro no le aplica, con un ejemplo o captura.
+- Respaldo: en local genera el `.dump`; si en Millo sigue fallando, pedir el mensaje exacto del error o confirmar si el archivo queda en Descargas.
+- Productos nuevos: pedir la frase completa del punto 5 (se lee "...se cruza con ...") y confirmar si sigue pasando con la ultima version.

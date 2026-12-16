@@ -29,14 +29,14 @@ const ProductTable = ({ productos, showLowStock, handleEdit, handleDelete, isLoa
 
     const filteredProductos = productos.filter(p => {
         if (showLowStock) {
+            const stockTotal = Number(p.stock_total) || 0;
+            if (stockTotal <= 0) return true;
+
             const rawMin = p.stock_minimo_alerta;
             if (rawMin === null || rawMin === undefined || rawMin === '') return false;
             const stockMinimo = Number(rawMin);
             if (!Number.isFinite(stockMinimo) || stockMinimo <= 0) return false;
-            const stockTotal = Number(p.stock_total) || 0;
-            const tieneEntrada = p.fecha_ultima_entrada !== null && p.fecha_ultima_entrada !== undefined && p.fecha_ultima_entrada !== '';
-            const gestionadoPorStock = tieneEntrada || stockTotal > 0;
-            return gestionadoPorStock && stockTotal <= stockMinimo;
+            return stockTotal <= stockMinimo;
         }
         return true;
     });
@@ -76,9 +76,7 @@ const ProductTable = ({ productos, showLowStock, handleEdit, handleDelete, isLoa
                             const rawMin = producto.stock_minimo_alerta;
                             const stockMinimo = (rawMin === null || rawMin === undefined || rawMin === '') ? NaN : Number(rawMin);
                             const stockTotal = Number(producto.stock_total) || 0;
-                            const tieneEntrada = producto.fecha_ultima_entrada !== null && producto.fecha_ultima_entrada !== undefined && producto.fecha_ultima_entrada !== '';
-                            const gestionadoPorStock = tieneEntrada || stockTotal > 0;
-                            const isLowStock = gestionadoPorStock && Number.isFinite(stockMinimo) && stockMinimo > 0 && stockTotal <= stockMinimo;
+                            const isLowStock = stockTotal <= 0 || (Number.isFinite(stockMinimo) && stockMinimo > 0 && stockTotal <= stockMinimo);
                             
                             const rowClass = expirationStatus === 'expired' ? 'expired-row' : 
                                              expirationStatus === 'warning' ? 'warning-row' : 

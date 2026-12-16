@@ -40,8 +40,11 @@ const Navbar = ({ currentUser, onLogout }) => {
 
             link.href = url;
             link.download = filename;
+            document.body.appendChild(link);
             link.click();
-            window.URL.revokeObjectURL(url);
+            document.body.removeChild(link);
+            window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+            window.alert(`Respaldo descargado: ${filename}\nRevisa la carpeta de Descargas.`);
         } catch (error) {
             let message = error.message;
             const responseBody = error.response?.data;
