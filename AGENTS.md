@@ -84,6 +84,7 @@ drogueria-app/
 │   ├── authentication.js         # Sesiones en memoria, Bearer, TTL 8 h
 │   └── roles.js                  # requireRole / requireAdmin / requireSellerOrAdmin
 ├── utils/
+│   ├── backupTools.js            # Busqueda de pg_dump y config de BD para respaldos
 │   └── passwords.js              # hashPassword / verifyPassword (scrypt)
 ├── migrations/
 │   └── 20261108_users_security.sql
@@ -94,6 +95,7 @@ drogueria-app/
 │   ├── bootstrap-supabase.js
 │   ├── create-puerto-millo.js   # Esquema puerto_millo en Supabase
 │   ├── diagnostico-pre-supabase.sql
+│   ├── diagnostico-respaldo.js   # Prueba pg_dump y conexion en una PC (CLI)
 │   ├── migrate.js                # Runner de migraciones local/Supabase
 │   ├── reset-admin-password.js
 │   ├── sync-supabase.bat
@@ -143,10 +145,11 @@ drogueria-app/
 
 ## 5. API
 
-Todas las rutas cuelgan de `/api`. Excepto `POST /api/auth/login` y `GET /api/test`, requieren `Authorization: Bearer <token>`.
+Todas las rutas cuelgan de `/api`. Excepto `POST /api/auth/login`, `GET /api/test` y `GET /api/version`, requieren `Authorization: Bearer <token>`.
 
 | Router | Ruta | Método | Rol |
 |---|---|---|---|
+| version | `/version` | GET | público (commit corto y fecha de Git) |
 | auth | `/auth/login` | POST | público |
 | auth | `/auth/me` | GET | autenticado |
 | auth | `/auth/logout` | POST | autenticado |
@@ -172,7 +175,8 @@ Todas las rutas cuelgan de `/api`. Excepto `POST /api/auth/login` y `GET /api/te
 | traslados | `/traslados` | GET/POST | admin y vendedor |
 | traslados | `/traslados/estadisticas` | GET | admin y vendedor |
 | traslados | `/traslados/:id/anular` | PATCH | admin |
-| backup | `/backup` | GET | admin |
+| backup | `/backup` | GET | admin (descarga .dump; busca pg_dump en PG_DUMP_PATH, PATH, instalaciones y registro) |
+| backup | `/backup/diagnostico` | GET | admin (ruta/version de pg_dump y config de BD sin contraseña) |
 | supabase | `/supabase/sync` | POST | admin |
 
 Respuestas:

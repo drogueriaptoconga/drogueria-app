@@ -1088,3 +1088,7 @@ Regla final implementada en `routes/productos.js` y `fronted/src/pages/ProductTa
 - `npm run build` en `fronted` -> OK.
 
 **Como validar en Millo:** abrir en el navegador `http://localhost:3001/api/version` (o mirar la barra superior de la app) y comparar el commit corto con el ultimo de `origin/main`. Si coincide, la actualizacion llego; si no, ejecutar el diagnostico de actualizacion.
+
+**Cierre:** el usuario confirmo que el actualizador en Millo recibio los commits de prueba. Se elimino el archivo temporal `docs/PRUEBA-ACTUALIZACION-2026-12-16.txt`; se conservan `/api/version` y el indicador `v<commit>` en la barra superior. `AGENTS.md` actualizado con el endpoint de version, `utils/backupTools.js` y `scripts/diagnostico-respaldo.js`.
+
+**Pendiente:** resultado del diagnostico de respaldo en Millo (`node scripts\diagnostico-respaldo.js`) y confirmacion de la frase completa del punto 5 de productos nuevos.
