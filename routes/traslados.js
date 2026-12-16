@@ -47,8 +47,18 @@ function parseTrasladoObservacion(observaciones) {
     };
 }
 
+// Normaliza el destino para agrupar las variantes que el cliente usa para Conga.
+// En su historial hay traslados viejos con destino "c" (abreviatura de Conga).
+function normalizarDestino(puntoDestino) {
+    if (puntoDestino === null || puntoDestino === undefined) return null;
+    const limpio = String(puntoDestino).trim();
+    if (!limpio) return null;
+    if (/^c$/i.test(limpio) || /conga/i.test(limpio)) return 'Conga';
+    return limpio;
+}
+
 // El cliente llama "efectivo" a la suma en dinero de lo que sale con destino Conga.
-// Se agrupa por destino (case-insensitive) para tolerar variantes como "Conga", "CONGA" o "Bodega Conga".
+// Se agrupa por destino normalizado para tolerar variantes como "c", "Conga", "CONGA" o "Bodega Conga".
 function sumarEfectivoConga(porDestino = []) {
     return porDestino.reduce((acc, item) => {
         const destino = String(item?.punto_destino || '');
@@ -81,12 +91,15 @@ async function syncEntradasSequence(client) {
 // Disponible para admin y vendedor.
 // =============================
 router.post('/', requireSellerOrAdmin, async (req, res) => {
-    const { producto_id, cantidad, punto_origen, punto_destino, observacion } = req.body;
+    const { producto_id, cantidad, observacion } = req.body;
+    // Por defecto todo traslado sale de Millo y va para Conga.
+    const punto_origen = req.body.punto_origen || 'Millo';
+    const punto_destino = req.body.punto_destino || 'Conga';
     const auditUser = getAuditUser(req);
 
-    if (!producto_id || !cantidad || !punto_origen || !punto_destino) {
+    if (!producto_id || !cantidad) {
         return res.status(400).json({
-            error: 'Faltan campos obligatorios: producto_id, cantidad, punto_origen, punto_destino',
+            error: 'Faltan campos obligatorios: producto_id, cantidad',
         });
     }
 
@@ -95,7 +108,10 @@ router.post('/', requireSellerOrAdmin, async (req, res) => {
         return res.status(400).json({ error: 'La cantidad debe ser un número entero positivo' });
     }
 
-    if (punto_origen.trim() === punto_destino.trim()) {
+    const puntoOrigenLimpio = String(punto_origen).trim() || 'Millo';
+    const puntoDestinoNormalizado = normalizarDestino(punto_destino) || 'Conga';
+
+    if (puntoOrigenLimpio.toLowerCase() === puntoDestinoNormalizado.toLowerCase()) {
         return res.status(400).json({ error: 'El punto de origen y destino no pueden ser iguales' });
     }
 
@@ -131,7 +147,7 @@ router.post('/', requireSellerOrAdmin, async (req, res) => {
             [nuevoStock, auditUser.userName, producto.id]
         );
 
-        const observacionesEstructuradas = buildTrasladoObservacion(punto_origen, punto_destino, observacion);
+        const observacionesEstructuradas = buildTrasladoObservacion(puntoOrigenLimpio, puntoDestinoNormalizado, observacion);
         const costoEntrada = costoAnterior;
         const valorTraslado = cantidadNum * costoEntrada;
 
@@ -164,8 +180,8 @@ router.post('/', requireSellerOrAdmin, async (req, res) => {
             cantidad: cantidadNum,
             costo_unidad: costoAnterior,
             valor_traslado: valorTraslado,
-            punto_origen,
-            punto_destino,
+            punto_origen: puntoOrigenLimpio,
+            punto_destino: puntoDestinoNormalizado,
             observacion: observacion || null,
             stock_anterior: stockActual,
             stock_actual: nuevoStock,
@@ -252,7 +268,7 @@ router.get('/', requireSellerOrAdmin, async (req, res) => {
                     (parseFloat(row.costo_unidad_entrada) || 0)
                 ),
                 punto_origen: parsed.punto_origen || row.proveedor || null,
-                punto_destino: parsed.punto_destino || null,
+                punto_destino: normalizarDestino(parsed.punto_destino) || parsed.punto_destino || null,
                 observacion: parsed.observacion,
                 anulado: row.anulado || false,
                 motivo_anulacion: row.motivo_anulacion || null,
@@ -344,12 +360,23 @@ router.get('/estadisticas', requireSellerOrAdmin, async (req, res) => {
             payload.total_valor_trasladado = parseFloat(row.total_valor_trasladado) || 0;
 
             const porDestino = await db.query(porDestinoQuery, params);
-            payload.por_destino = porDestino.rows.map((destino) => ({
-                punto_destino: destino.punto_destino,
-                total_traslados: parseInt(destino.total_traslados) || 0,
-                total_unidades: parseInt(destino.total_unidades) || 0,
-                total_valor: parseFloat(destino.total_valor) || 0,
-            }));
+            const destinosAgrupados = new Map();
+            for (const destino of porDestino.rows) {
+                const nombre = normalizarDestino(destino.punto_destino) || 'Sin especificar';
+                const acumulado = destinosAgrupados.get(nombre) || {
+                    punto_destino: nombre,
+                    total_traslados: 0,
+                    total_unidades: 0,
+                    total_valor: 0,
+                };
+                acumulado.total_traslados += parseInt(destino.total_traslados) || 0;
+                acumulado.total_unidades += parseInt(destino.total_unidades) || 0;
+                acumulado.total_valor += parseFloat(destino.total_valor) || 0;
+                destinosAgrupados.set(nombre, acumulado);
+            }
+            payload.por_destino = [...destinosAgrupados.values()].sort((a, b) =>
+                (b.total_valor - a.total_valor) || a.punto_destino.localeCompare(b.punto_destino)
+            );
             payload.efectivo_conga = sumarEfectivoConga(payload.por_destino);
         }
 
@@ -430,4 +457,5 @@ module.exports = router;
 module.exports.buildTrasladoObservacion = buildTrasladoObservacion;
 module.exports.parseTrasladoObservacion = parseTrasladoObservacion;
 module.exports.sanitizeTraslado = sanitizeTraslado;
+module.exports.normalizarDestino = normalizarDestino;
 module.exports.sumarEfectivoConga = sumarEfectivoConga;

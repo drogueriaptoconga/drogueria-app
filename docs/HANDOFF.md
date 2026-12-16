@@ -1092,3 +1092,32 @@ Regla final implementada en `routes/productos.js` y `fronted/src/pages/ProductTa
 **Cierre:** el usuario confirmo que el actualizador en Millo recibio los commits de prueba. Se elimino el archivo temporal `docs/PRUEBA-ACTUALIZACION-2026-12-16.txt`; se conservan `/api/version` y el indicador `v<commit>` en la barra superior. `AGENTS.md` actualizado con el endpoint de version, `utils/backupTools.js` y `scripts/diagnostico-respaldo.js`.
 
 **Pendiente:** resultado del diagnostico de respaldo en Millo (`node scripts\diagnostico-respaldo.js`) y confirmacion de la frase completa del punto 5 de productos nuevos.
+
+### 2026-12-16 - Traslados: destino "c" = Conga, sin pedir origen/destino
+
+**Objetivo:** el cliente aclaro que "sigue igual" en traslados porque el formulario aun pedia escribir de donde sale y hacia donde va, y porque en su historial viejo el destino esta escrito como **"c"** (abreviatura de Conga), por lo que no sumaba en "Efectivo a Conga".
+
+**Diagnostico (foto del cliente):**
+- La tabla "Total a cobrar por punto de destino" mostraba un unico destino **"c"** con 6 envios, 6 unidades y $54.350.
+- `sumarEfectivoConga` solo reconocia destinos que contuvieran "conga", asi que "c" no se sumaba en la tarjeta Efectivo a Conga.
+- El formulario seguia mostrando campos de texto obligatorios para Punto de origen y Punto de destino.
+
+**Cambios:**
+- `routes/traslados.js`:
+  - Nueva funcion `normalizarDestino`: convierte `"c"` (solo la letra c, con o sin espacios/mayusculas) y cualquier texto que contenga "conga" en `"Conga"`. Cualquier otro destino queda igual. Exportada para tests.
+  - `GET /api/traslados`: el campo `punto_destino` que se devuelve ya viene normalizado (los traslados viejos con "c" se muestran como "Conga").
+  - `GET /api/traslados/estadisticas`: agrupa `por_destino` por destino normalizado (suma envios/unidades/valor) y calcula `efectivo_conga` sobre los grupos normalizados. Ya no duplica filas "c" y "Conga".
+  - `POST /api/traslados`: si no llegan `punto_origen` o `punto_destino`, usa por defecto **"Millo"** y **"Conga"**; normaliza el destino antes de guardar (si escriben "c" se guarda "Conga"). La validacion de campos obligatorios ahora solo exige `producto_id` y `cantidad`.
+- `fronted/src/pages/Traslados.js`: se quitaron los campos de texto Punto de origen y Punto de destino del formulario. Ahora se muestran como informacion fija (**Origen: Millo / Destino: Conga**) dentro de "Informacion del Producto" y se envian automaticamente al registrar el traslado. Solo queda escribir cantidad y observacion (opcional).
+- `test/traslados.test.js`: prueba nueva de `normalizarDestino` ("c", " C ", "Conga", "Bodega CONGA", "Estante B", vacio, null).
+
+**Validacion:**
+- `node --check routes/traslados.js` -> OK.
+- `node --test test/traslados.test.js` -> 12/12 OK.
+- `npm run build` en `fronted` -> OK.
+- Prueba real contra la API local: traslado sin origen/destino -> se guardo `Millo -> Conga`; traslado con destino `"c"` -> se guardo destino `Conga`; estadisticas del dia agruparon ambos en `Conga` (2 traslados, 3 unidades, $3.000) y `efectivo_conga` dio $3.000. Datos temporales eliminados.
+- Prueba previa con filas SQL: destinos `c`, `Conga` y `Punto A` -> `por_destino` mostro Conga $8.000 y Punto A $500; `efectivo_conga` $8.000; listado mostro "Conga" para el registro con "c".
+
+**Riesgos / notas:**
+- Si el cliente usa otro texto distinto a "c" o que no contenga "Conga" para referirse a Conga, no se sumara; avisar si aparece otra variante.
+- El origen queda fijo en "Millo" en los traslados nuevos. Si algun dia necesitan otro origen, habria que volver a mostrar el campo o hacerlo seleccionable.

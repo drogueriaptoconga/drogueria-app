@@ -67,6 +67,16 @@ test('sanitizeTraslado conserva costos para el admin', () => {
     assert.equal(resultado.valor_traslado, 6000);
 });
 
+test('normalizarDestino convierte "c" y variantes de Conga en "Conga"', () => {
+    assert.equal(trasladosModule.normalizarDestino('c'), 'Conga');
+    assert.equal(trasladosModule.normalizarDestino(' C '), 'Conga');
+    assert.equal(trasladosModule.normalizarDestino('Conga'), 'Conga');
+    assert.equal(trasladosModule.normalizarDestino('Bodega CONGA'), 'Conga');
+    assert.equal(trasladosModule.normalizarDestino('Estante B'), 'Estante B');
+    assert.equal(trasladosModule.normalizarDestino('   '), null);
+    assert.equal(trasladosModule.normalizarDestino(null), null);
+});
+
 test('sumarEfectivoConga suma solo los destinos que corresponden a Conga', () => {
     const resultado = trasladosModule.sumarEfectivoConga([
         { punto_destino: 'Conga', total_traslados: 2, total_unidades: 5, total_valor: 12000 },

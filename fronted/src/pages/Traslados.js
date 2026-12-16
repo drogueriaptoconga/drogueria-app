@@ -33,8 +33,9 @@ const getDefaultDates = () => {
     return { startDate, endDate };
 };
 
-// La mayoria de los traslados salen con destino a Conga; se deja por defecto
-// para ahorrar tiempo y evitar errores de escritura. El campo sigue siendo editable.
+// Todos los traslados salen de Millo con destino a Conga. Se envian
+// automaticamente para no pedir que se escriban.
+const DEFAULT_PUNTO_ORIGEN = 'Millo';
 const DEFAULT_PUNTO_DESTINO = 'Conga';
 
 const Traslados = () => {
@@ -47,8 +48,6 @@ const Traslados = () => {
     const [selectedProduct, setSelectedProduct] = useState(null);
     const [formData, setFormData] = useState({
         cantidad: '',
-        punto_origen: '',
-        punto_destino: DEFAULT_PUNTO_DESTINO,
         observacion: '',
     });
     const [historial, setHistorial] = useState([]);
@@ -99,8 +98,8 @@ const Traslados = () => {
         e.preventDefault();
         setIsLoading(true);
 
-        if (!selectedProduct || !formData.cantidad || !formData.punto_origen || !formData.punto_destino) {
-            setMensaje({ tipo: 'error', texto: 'Complete todos los campos obligatorios.' });
+        if (!selectedProduct || !formData.cantidad) {
+            setMensaje({ tipo: 'error', texto: 'Seleccione un producto e ingrese la cantidad.' });
             setIsLoading(false);
             return;
         }
@@ -112,27 +111,21 @@ const Traslados = () => {
             return;
         }
 
-        if (formData.punto_origen.trim() === formData.punto_destino.trim()) {
-            setMensaje({ tipo: 'error', texto: 'El punto origen y destino no pueden ser iguales.' });
-            setIsLoading(false);
-            return;
-        }
-
         try {
             const response = await axios.post(
                 `${API_BASE}/api/traslados`,
                 {
                     producto_id: selectedProduct.id,
                     cantidad: cantidadNum,
-                    punto_origen: formData.punto_origen,
-                    punto_destino: formData.punto_destino,
+                    punto_origen: DEFAULT_PUNTO_ORIGEN,
+                    punto_destino: DEFAULT_PUNTO_DESTINO,
                     observacion: formData.observacion,
                 },
                 { headers: getAuthHeaders() }
             );
 
             setMensaje({ tipo: 'success', texto: response.data.message });
-            setFormData({ cantidad: '', punto_origen: '', punto_destino: DEFAULT_PUNTO_DESTINO, observacion: '' });
+            setFormData({ cantidad: '', observacion: '' });
             setSelectedProduct(null);
             setSearchTerm('');
             cargarEstadisticas();
@@ -340,6 +333,8 @@ const Traslados = () => {
                                         <div><strong>Costo unitario:</strong> {formatCurrency(selectedProduct.costo_unidad)}</div>
                                     )}
                                     <div><strong>Stock disponible:</strong> {stockResaltante} unidades</div>
+                                    <div><strong>Origen:</strong> {DEFAULT_PUNTO_ORIGEN}</div>
+                                    <div><strong>Destino:</strong> {DEFAULT_PUNTO_DESTINO}</div>
                                 </div>
                             </div>
 
@@ -359,30 +354,6 @@ const Traslados = () => {
                                 <small className="help-text">
                                     Stock resultante: {stockResaltante - (Number(formData.cantidad) || 0)} unidades
                                 </small>
-                            </div>
-
-                            <div className="form-group">
-                                <label>Punto de origen *</label>
-                                <input
-                                    type="text"
-                                    name="punto_origen"
-                                    value={formData.punto_origen}
-                                    onChange={handleInputChange}
-                                    placeholder="Ej: Estante A - Principal"
-                                    required
-                                />
-                            </div>
-
-                            <div className="form-group">
-                                <label>Punto de destino *</label>
-                                <input
-                                    type="text"
-                                    name="punto_destino"
-                                    value={formData.punto_destino}
-                                    onChange={handleInputChange}
-                                    placeholder="Ej: Conga"
-                                    required
-                                />
                             </div>
 
                             <div className="form-group">
@@ -419,7 +390,7 @@ const Traslados = () => {
                                 onClick={() => {
                                     setSelectedProduct(null);
                                     setSearchTerm('');
-                                    setFormData({ cantidad: '', punto_origen: '', punto_destino: DEFAULT_PUNTO_DESTINO, observacion: '' });
+                                    setFormData({ cantidad: '', observacion: '' });
                                 }}
                                 disabled={isLoading}
                             >
