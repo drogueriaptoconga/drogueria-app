@@ -1042,3 +1042,33 @@ Regla final implementada en `routes/productos.js` y `fronted/src/pages/ProductTa
 - Si el cliente se referia a otra cosa con "efectivo", confirmar con la tarjeta nueva.
 
 **Ajuste posterior (misma fecha):** como la mayoria de los traslados van con destino Conga, en `fronted/src/pages/Traslados.js` el campo **Punto de destino** ahora inicia con el valor **"Conga"** (`DEFAULT_PUNTO_DESTINO`) y vuelve a ese valor despues de registrar o cancelar un traslado. El campo sigue siendo editable por si algun traslado va a otro punto. Placeholder actualizado a "Ej: Conga".
+
+### 2026-12-16 - Respaldo: validacion completa en local y diagnostico para Millo
+
+**Objetivo:** confirmar si el respaldo funciona desde esta PC y preparar el diagnostico para saber por que no funciona en la PC de Millo.
+
+**Validacion local (funciona completo):**
+- `node scripts/diagnostico-respaldo.js`: pg_dump en `C:\Program Files\PostgreSQL\17\bin\pg_dump.exe` (version 17.4, encontrado en PATH), BD local `drogueria_app` en localhost:5432, respaldo generado de **139.718 bytes**.
+- Prueba real del boton **Respaldar BD** en el navegador: descargo `drogueria_backup_2026-12-16T17-38-15-124Z.dump` en Descargas (139.718 bytes), cabecera `PGDMP`, `pg_restore --list` lista 67 objetos. El aviso "Respaldo descargado..." aparecio correctamente. Archivo de prueba eliminado despues.
+- `GET /api/backup/diagnostico` respondio con la ruta de pg_dump, version y config de BD (sin contrasena).
+
+**Cambios:**
+- `utils/backupTools.js` (nuevo): busqueda de `pg_dump` en `PG_DUMP_PATH`, `PATH` (`where.exe`), `Program Files`/`Program Files (x86)`/`LocalAppData`/unidades C-D-E y registro de Windows (`HKLM\SOFTWARE\PostgreSQL\Installations`); helpers `resolvePgDump`, `getPgDumpVersion`, `getDatabaseConfig`.
+- `routes/backup.js`: usa los helpers; si no encuentra `pg_dump` responde error claro indicando instalar PostgreSQL o definir `PG_DUMP_PATH`; el error de spawn ahora incluye la ruta intentada; nuevo endpoint `GET /api/backup/diagnostico` (solo admin) con ruta, origen, existencia, version de pg_dump y datos de conexion sin contrasena.
+- `scripts/diagnostico-respaldo.js` (nuevo): script CLI para ejecutar en la PC de Millo (`node scripts\diagnostico-respaldo.js`); imprime la configuracion, la ruta/version de pg_dump y hace un volcado de prueba real reportando OK (tamano) o el error exacto de pg_dump.
+- `server.js`: CORS ahora expone `Content-Disposition` para que el navegador use el nombre de archivo con fecha/hora que envia el backend.
+
+**Comandos ejecutados:**
+- `node --check routes/backup.js utils/backupTools.js scripts/diagnostico-respaldo.js server.js` -> OK.
+- `node scripts/diagnostico-respaldo.js` -> RESULTADO: OK, 139718 bytes.
+- `node --test "test/*.test.js"` -> 46/46 OK.
+- Prueba en navegador local (frontend en puerto 3005 por estar ocupado el 3000): boton Respaldar BD OK con nombre con timestamp.
+- `npm run build` en `fronted`: no se re-ejecuto en este cambio (solo se tocaron backend/scripts; `fronted` no cambio salvo lo ya compilado antes).
+
+**Por que puede fallar en Millo (a confirmar con el script):**
+- `pg_dump.exe` no encontrado: PostgreSQL instalado en una ruta distinta y sin `PG_DUMP_PATH` valido en `.env` (el script muestra ruta/origen/existe/version).
+- `PG_DUMP_PATH` definido con una ruta incorrecta (el script lo muestra como `existe: NO`).
+- Diferencia de version entre `pg_dump` y el servidor, o error de autenticacion/permisos (el script imprime el stderr exacto de pg_dump).
+- Backend viejo sin reiniciar: el repo actualizado pero el proceso Node sigue con el codigo anterior; hay que cerrar y volver a abrir la app con `iniciar-app.bat`.
+
+**Siguiente paso:** en la PC de Millo ejecutar `node scripts\diagnostico-respaldo.js` dentro de `%USERPROFILE%\drogueria-app` y enviar una foto del resultado; con eso se corrige la causa exacta.

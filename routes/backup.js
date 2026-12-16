@@ -1,68 +1,41 @@
 const express = require('express');
-const fs = require('fs');
-const path = require('path');
 const { spawn } = require('child_process');
 const { requireAdmin } = require('../middleware/roles');
+const { resolvePgDump, getPgDumpVersion, getDatabaseConfig } = require('../utils/backupTools');
 
 const router = express.Router();
 
-// En Windows, si el "bin" de PostgreSQL no esta en el PATH del proceso que
-// arranco la app, spawn('pg_dump') falla con ENOENT. Buscamos el ejecutable en
-// las instalaciones habituales para que el respaldo funcione igual.
-function findPgDump() {
-    if (process.env.PG_DUMP_PATH) {
-        return process.env.PG_DUMP_PATH;
+// Diagnostico del respaldo: util para revisar en la PC donde falla el boton.
+router.get('/diagnostico', requireAdmin, (req, res) => {
+    let database;
+    try {
+        database = getDatabaseConfig();
+    } catch (error) {
+        return res.status(500).json({ error: 'La configuracion de conexion de la base de datos no es valida.' });
     }
 
-    if (process.platform === 'win32') {
-        const roots = [process.env.ProgramFiles, process.env['ProgramFiles(x86)']].filter(Boolean);
-        const candidates = [];
-        for (const root of roots) {
-            const pgRoot = path.join(root, 'PostgreSQL');
-            let versions = [];
-            try {
-                versions = fs.readdirSync(pgRoot);
-            } catch (error) {
-                continue;
-            }
-            for (const version of versions) {
-                const candidate = path.join(pgRoot, version, 'bin', 'pg_dump.exe');
-                if (fs.existsSync(candidate)) {
-                    candidates.push({ path: candidate, version });
-                }
-            }
-        }
-        if (candidates.length) {
-            candidates.sort((a, b) => b.version.localeCompare(a.version, undefined, { numeric: true }));
-            return candidates[0].path;
-        }
-    }
-
-    return 'pg_dump';
-}
-
-function getDatabaseConfig() {
-    if (process.env.DATABASE_URL) {
-        const connection = new URL(process.env.DATABASE_URL);
-        return {
-            host: connection.hostname,
-            port: connection.port || '5432',
-            user: decodeURIComponent(connection.username),
-            password: decodeURIComponent(connection.password),
-            database: decodeURIComponent(connection.pathname.replace(/^\//, '')),
-            sslMode: connection.searchParams.get('sslmode') || (process.env.DB_SSL === 'true' ? 'require' : undefined)
-        };
-    }
-
-    return {
-        host: process.env.DB_HOST || 'localhost',
-        port: process.env.DB_PORT || '5432',
-        user: process.env.DB_USER || 'postgres',
-        password: process.env.DB_PASSWORD || '',
-        database: process.env.DB_NAME || 'drogueria_app',
-        sslMode: process.env.DB_SSL === 'true' ? 'require' : undefined
-    };
-}
+    const pgDump = resolvePgDump();
+    res.json({
+        plataforma: process.platform,
+        pg_dump: {
+            ruta: pgDump.path,
+            origen: pgDump.source,
+            existe: pgDump.exists,
+            version: pgDump.exists ? getPgDumpVersion(pgDump.path) : null,
+            pg_dump_path_definido: Boolean(process.env.PG_DUMP_PATH),
+        },
+        base_de_datos: {
+            host: database.host,
+            puerto: database.port,
+            usuario: database.user,
+            nombre: database.database,
+            sslMode: database.sslMode || null,
+            usa_database_url: Boolean(process.env.DATABASE_URL),
+            tiene_password: Boolean(database.password),
+            esquema: process.env.DB_SCHEMA || null,
+        },
+    });
+});
 
 router.get('/', requireAdmin, (req, res) => {
     let database;
@@ -70,6 +43,13 @@ router.get('/', requireAdmin, (req, res) => {
         database = getDatabaseConfig();
     } catch (error) {
         return res.status(500).json({ error: 'La configuración de conexión de la base de datos no es válida.' });
+    }
+
+    const pgDumpInfo = resolvePgDump();
+    if (!pgDumpInfo.exists) {
+        return res.status(500).json({
+            error: 'No se encontró pg_dump.exe en este equipo. Instale PostgreSQL o defina PG_DUMP_PATH en el archivo .env con la ruta completa al ejecutable.',
+        });
     }
 
     const env = { ...process.env };
@@ -83,8 +63,7 @@ router.get('/', requireAdmin, (req, res) => {
     else delete env.PGSSLMODE;
 
     const filename = `drogueria_backup_${new Date().toISOString().replace(/[:.]/g, '-')}.dump`;
-    const pgDump = findPgDump();
-    const dump = spawn(pgDump, [
+    const dump = spawn(pgDumpInfo.path, [
         '--format=custom',
         '--no-owner',
         '--no-privileges',
@@ -102,7 +81,7 @@ router.get('/', requireAdmin, (req, res) => {
     dump.on('error', (error) => {
         failedToStart = true;
         if (!res.headersSent) {
-            res.status(500).json({ error: `No se pudo iniciar pg_dump: ${error.message}` });
+            res.status(500).json({ error: `No se pudo iniciar pg_dump (${pgDumpInfo.path}): ${error.message}` });
         } else {
             res.destroy(error);
         }
