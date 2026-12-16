@@ -117,3 +117,122 @@ Ideas para proponerle al cliente y que decida cuáles quiere. No implementar sin
 - Separar siempre **“errores a corregir”** (sección de hallazgos) de **“mejoras nuevas”** (esta sección).
 - Priorizar por **impacto en el día a día**: faltantes, punto de venta, reportes y respaldo.
 - Confirmar primero las mejoras rápidas y luego evaluar las medianas/mayores por tiempo y costo.
+
+---
+
+## 2026-12-16 — Auditoría ampliada: doctor técnico + UX/diseño + marketing (solo análisis, sin cambios)
+
+Revisión adicional de código, datos reales (`drogueria_millo`) y pantallas de la app. **No se implementó nada**; todo queda como observaciones y propuestas para priorizar.
+
+### A. Doctor técnico — hallazgos adicionales
+
+- `[ ]` **Punto de Venta: insignias de “Solo Sobre / Solo Caja” nunca aparecen en la búsqueda**
+  - `fronted/src/pages/PuntoDeVenta.js` evalúa `product.solo_sobre` y `product.solo_caja`, pero la API devuelve `venta_exclusiva_sobre` y `venta_exclusiva_caja`. Esos campos no existen en la respuesta, así que las etiquetas no se muestran.
+  - Además, el resultado de búsqueda muestra siempre `product.precio_unidad`: en productos exclusivos suele ser `0`/nulo. En la base real hay **169 productos exclusivos** (133 Solo Sobre + 58 Solo Caja − 22 con ambos) y **19 productos con stock y `precio_unidad = 0`**; al buscarlos en el POS aparecen como “$0”.
+  - Mejora: usar los campos correctos y mostrar el precio que aplica según el modo (Solo Sobre / Solo Caja) y el stock disponible.
+
+- `[ ]` **Datos heredados de productos exclusivos**
+  - `venta_exclusiva_caja`: 58 productos; **1** sin `cantidad_solo_caja` (id 2028, ya reportado), **8** con `cantidad_solo_caja = stock_total` (posible valor viejo copiado del stock), 57 con cantidad > 0.
+  - `venta_exclusiva_sobre`: 133 productos; **108** tienen `cantidad_solo_sobre > 1` (dato viejo; el sistema ya usa 1 sobre = 1 unidad, no afecta cálculos), **6** con `cantidad_solo_sobre = stock_total`.
+  - **6 productos no tienen ningún modo de venta configurado** (ni flexible ni exclusivo): id 767, 780, 781, 798, 801, 806. No se pueden vender en el POS; revisar si es intencional o falta configurarlos.
+  - **22 productos tienen ambos modos exclusivos** (Solo Sobre y Solo Caja) activos; válido según el diseño, pero conviene revisar que ambos precios y la cantidad de sobres por caja estén correctos.
+  - Recomendación: agregar una vista/aviso “Productos con configuración incompleta” en Productos y corregir estos datos con el cliente.
+
+- `[ ]` **Riesgo de zona horaria en reportes si la BD no está en America/Bogota**
+  - Las columnas `fecha_venta` y `fecha_entrada` son `timestamp without time zone`; las consultas usan `(fecha AT TIME ZONE 'America/Bogota')::date`. Con la sesión de PostgreSQL en `America/Bogota` funciona bien (como en `drogueria_millo`), pero si la sesión está en UTC (p. ej. Supabase) las ventas de la noche podrían caer en el día siguiente.
+  - Verificar `SHOW timezone;` en el PostgreSQL de Millo y en cualquier entorno remoto antes de confiar en reportes por día. Alternativa robusta: usar columnas `timestamptz` o fijar la zona en la conexión.
+
+- `[ ]` **`GET /api/productos/alertas/vencimientos` usa una ventana fija de 7 días**
+  - Ignora `dias_alerta_vencimiento` por producto (mientras el filtro “Por Vencer” y las estadísticas sí lo usan). Además limita a 10 resultados. Conviene alinearlo con la regla por producto para que las alertas sean coherentes.
+
+- `[ ]` **`GET /api/reportes/resumen` con una sola fecha**
+  - Si se envía solo `startDate` o solo `endDate`, las ventas sí se filtran, pero gastos, inversión en entradas y traslados solo aplican filtro cuando vienen ambas fechas. Puede dar totales inconsistentes en usos externos. Validar en backend que ambas fechas sean obligatorias o aplicar el filtro parcial correctamente.
+
+- `[ ]` **Endpoints secundarios de traslados sin normalizar destino**
+  - `/api/reportes/traslados-detalle` y `/api/historial/traslados_detallado` devuelven “c” en los 6 traslados viejos, mientras `/api/traslados` y `/api/traslados/estadisticas` ya muestran “Conga”. Hoy esas rutas no se usan en la interfaz; unificar cuando se usen.
+
+- `[ ]` **Rendimiento de listas grandes**
+  - `GET /api/productos` devuelve los 2.959 productos completos y el frontend renderiza toda la tabla de una sola vez (también 611 filas en Faltantes). En PC puede ir bien, pero conviene paginación/virtualización o carga por scroll; búsqueda con `ILIKE %texto%` sin índice.
+  - La búsqueda de productos muestra un overlay global “Procesando…” en cada tecleo (debounce 300 ms); puede sentirse pesado. Mejor spinner local o skeleton.
+
+- `[ ]` **Deuda técnica ya conocida (revisar al tocar backend)**
+  - `db.pool.connect()` fuera de `try` en ventas/entradas/traslados: si falla la conexión puede quedar una promesa rechazada sin capturar.
+  - `PUT /api/productos/:id` no verifica `rowCount`: responde éxito aunque el id no exista.
+  - Sesiones en memoria: al reiniciar el backend se cierran todas las sesiones (obliga a iniciar sesión de nuevo).
+  - `npm test` del frontend falla por `react-router/dom` en `App.test.js` (preexistente); no hay pruebas end-to-end que cubran pantallas completas.
+
+### B. Diseño y experiencia de usuario (UX/UI)
+
+- `[ ]` **Identidad visual inconsistente**
+  - La pantalla de Login tiene una marca cuidada: verde (#0a5c46), logo con cruz médica, tagline “Tu farmacia, siempre en orden”, tipografía y tarjetas con estilo propio.
+  - Adentro de la app el Navbar es gris oscuro Bootstrap (`#343a40`), el nombre vuelve a ser “Droguería App” y los colores son una mezcla de azul Bootstrap (`#007bff`), verde (`#28a745`), rojo (`#dc3545`), morados/naranjas, etc. Los títulos usan emojis (🚚, 💰, 📋, ✅, ❌) mezclados con los SVG propios del Login.
+  - Propuesta: unificar paleta y tipografía con la marca del Login, logo y nombre “Droguería Puerto Millo” en el Navbar, reemplazar emojis por un set de iconos coherente y definir estilos comunes de botones/tarjetas/tablas.
+
+- `[ ]` **Navbar saturado y sin estado activo**
+  - En pantallas de 1687px los ~12 enlaces + usuario + botones ya se parten en dos filas; no hay indicador de la sección actual (usa `<Link>` en lugar de `NavLink`), “Cerrar sesión” queda como botón rojo grande y no hay menú colapsable para pantallas pequeñas. `Navbar.css` no tiene media queries.
+  - Propuesta: agrupar opciones administrativas en un menú (o “Más”), resaltar la ruta activa, mover “Respaldar BD / Sincronizar ahora” a un panel de configuración o menú de usuario y dejar “Cerrar sesión” discreto.
+
+- `[ ]` **Diseño poco adaptable a tablet/celular**
+  - Solo hay 9 `@media` en todo el CSS; Navbar, Gastos, Historial, Reportes, Traslados, Usuarios, modales y Login en su mayoría no están optimizados para pantallas pequeñas. La tabla de Productos tiene 15 columnas y scroll horizontal.
+  - Propuesta: diseño responsive real (tarjetas en móvil, columnas configurables/ocultables en Productos, menú hamburguesa, modales a pantalla completa en móvil). Útil si el cliente quiere consultar o vender desde celular/tablet.
+
+- `[ ]` **Lenguaje del negocio vs lenguaje de la app**
+  - El cliente dice **“Faltantes”**; la app dice **“Stock Bajo”**. Alinear el botón/sección a **“Faltantes”** (o “Faltantes / Stock bajo”) reduce confusión y capacitación.
+  - Revisar también “P. Solo Sobre / P. Solo Caja” en tablas: pueden ser columnas confusas para nuevos usuarios; usar tooltips o etiquetas más claras.
+
+- `[ ]` **Formulario de producto largo y denso**
+  - “Crear Nuevo Producto” es una página larga con muchas secciones, emojis en los títulos, campos que aparecen/ocultan según checkboxes y sin barra de guardado fija. El campo **“Stock Mínimo Alerta”** es clave para que funcionen los faltantes y está poco destacado.
+  - Propuesta: organizar en pestañas o secciones colapsables (Básico / Precios / Stock / Vencimiento), ayuda contextual, validación en línea, barra inferior fija con “Guardar / Cancelar” y explicar claramente que el mínimo alimenta la lista de faltantes.
+
+- `[ ]` **Punto de Venta mejorable en velocidad y claridad**
+  - No muestra stock disponible en el resultado de búsqueda ni en el carrito; no hay atajos de teclado (F2/F4, Enter para agregar, etc.) ni botones rápidos de billetes en efectivo; las insignias de exclusivo y el precio real no se muestran bien (ver hallazgos).
+  - Propuesta: mostrar stock y presentaciones disponibles en la búsqueda, resaltar “Solo Sobre/Solo Caja”, botones rápidos de pago ($10.000, $20.000, $50.000, “exacto”), atajos de teclado, confirmación visual al agregar y un carrito más compacto.
+
+- `[ ]` **Notificaciones nativas bloqueantes**
+  - Se usan `window.alert` / `window.confirm` en respaldo/sync (Navbar), gastos y guardar/eliminar producto (useProductosLogic). Son ventanas del navegador que cortan el flujo y se ven distintas al resto de la app.
+  - Propuesta: sistema de toasts no bloqueantes y modales propios consistentes; confirmaciones claras con foco y Escape.
+
+- `[ ]` **Accesibilidad y teclado**
+  - Revisar `aria-label` en botones con iconos/emojis, foco visible en todos los controles, contraste de textos pequeños, tamaños táctiles y navegación completa por teclado (especialmente POS y modales). Respetar la regla del proyecto: foco inicial manejado por `RouteFocus` (sin `autoFocus` salvo Login).
+
+- `[ ]` **PWA / marca instalable**
+  - Existe `manifest.json` con nombre “Puerto Millo” y color `#0a5c46`, pero conviene verificar que `logo192.png`, `logo512.png` y `favicon.ico` sean el logo real de la droguería (no iconos genéricos), agregar opción “Instalar aplicación” y pantalla de carga con la marca.
+
+### C. Marketing y valor para el negocio (ideas para proponer)
+
+- `[ ]` **Marca y confianza:** logo visible en Login, Navbar, favicon, factura/impresión y ventana del navegador; eslogan y nombre consistentes; pantalla “Acerca de” con soporte/contacto de la droguería.
+- `[ ]` **Resumen diario automático al dueño:** enviar por WhatsApp o correo (o mostrar al entrar) el cierre del día: ventas totales, efectivo vs transferencia, ganancia, gastos, productos agotados/faltantes críticos y estado del respaldo/Supabase. Refuerza el control sin tener que entrar a revisar.
+- `[ ]` **Faltantes → pedido de compra:** exportar la lista de faltantes a Excel/PDF/WhatsApp, agrupada por laboratorio/proveedor, con cantidad sugerida; marcar pedidos como “pedido / recibido”.
+- `[ ]` **Inteligencia de inventario:** reporte de productos sin rotación (capital quieto), rotación por producto, sugerencia de reposición según ventas de los últimos 30 días y alertas de vencimiento configurables por producto.
+- `[ ]` **Fidelización de clientes:** registro opcional de clientes, historial de compras, recordatorios (por ejemplo, medicamentos de uso continuo, con manejo cuidadoso de datos), promociones y cupones.
+- `[ ]` **Promociones y combos:** descuentos autorizados por porcentaje o valor, combos/packs con control de margen, precios por volumen; que quede registrado quién autorizó el descuento.
+- `[ ]` **Vendedores:** metas y comisiones, ranking, comparativo mensual, reporte de ventas por vendedor confiable (después de corregir filtro de hora y ganancia).
+- `[ ]` **Facturación / ticket:** impresión térmica, envío de factura o recibo por WhatsApp/correo, datos de la droguería y NIT en el encabezado.
+- `[ ]` **Onboarding y capacitación:** tour inicial de 1 minuto, ayudas contextuales (“¿Qué es el stock mínimo y por qué alimenta faltantes?”), videos cortos y manual PDF para nuevos vendedores.
+- `[ ]` **Multi-punto / expansión:** si en el futuro abren más puntos, reporte consolidado por punto, control de pagos de traslados y permisos por punto.
+
+### D. Priorización sugerida (impacto / esfuerzo)
+
+| Prioridad | Acción | Tipo | Impacto |
+|---|---|---|---|
+| 1 | Corregir filtro de hora en Ventas por Vendedor (regex) | Bug | Alto |
+| 2 | Unificar ganancia en Ventas por Vendedor con costo almacenado | Bug | Alto |
+| 3 | Corregir precio/insignias de exclusivos en búsqueda del POS | Bug/UX | Alto |
+| 4 | Corregir etiqueta “Periodo” en Reportes | Bug UI | Medio |
+| 5 | Corregir producto id 2028 y revisar los 6 productos sin modo de venta | Datos | Alto |
+| 6 | Renombrar “Stock Bajo” → “Faltantes” y añadir filtros Agotados / Bajo mínimo | UX | Alto |
+| 7 | Formulario de producto más claro (destacar Stock Mínimo Alerta y cantidad de sobres por caja) | UX | Alto |
+| 8 | Toasts/modales propios en lugar de alert/confirm | UX | Medio |
+| 9 | Rediseño de Navbar y estilo de marca unificado | Diseño | Medio |
+| 10 | Estado de respaldo/Supabase visible en la app | Confianza | Alto |
+| 11 | Exportar faltantes/reportes y pedido a proveedores | Negocio | Alto |
+| 12 | Reportes de rotación, capital quieto y productos más vendidos | Negocio | Medio |
+| 13 | Clientes, promociones y facturación/ticket | Crecimiento | Medio/Alto |
+| 14 | Responsive móvil/tablet y PWA instalable | Diseño | Medio |
+
+### Conclusión del doctor
+
+- La base operativa está **sana**: ventas, stock, traslados, entradas, faltantes y reportes principales cuadran con la base real.
+- Los problemas urgentes son **de consistencia en reportes** (hora y ganancia en Ventas por Vendedor) y **de datos heredados** (producto 2028, productos sin modo, valores viejos de exclusivos).
+- Las mayores oportunidades de **experiencia y marketing** están en convertir Faltantes en una herramienta de pedido a proveedor, automatizar el resumen diario, unificar la marca/UX y hacer más rápido el Punto de Venta.
+- Siguiente paso recomendado: presentar al cliente los hallazgos (puntos 1–5) como correcciones incluidas y las mejoras (puntos 6–14) como opciones priorizadas para que elija.
