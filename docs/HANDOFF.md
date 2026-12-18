@@ -1187,3 +1187,32 @@ Un producto aparece en faltantes (boton Stock Bajo) si esta **gestionado** y est
 - **Pendiente:** si Arnold reporta un producto que llegue a 0 o al minimo y no aparezca en Faltantes, pedir captura de Productos (stock y minimo) y de Faltantes, y revisar version visible (`v25cff7c` o mayor).
 - **Feedback del cliente:** al cierre se le pidio una calificacion breve del servicio; Arnold respondio **“5”** a las 11:29 a.m. Queda registrado en el nuevo archivo `docs/FEEDBACK_CLIENTE.md`, junto con el historico completo de la atencion, errores/confusiones y oportunidades de mejora (primer mensaje demasiado tecnico, ambiguedad de “no se subio”, expectativa sobre Faltantes, Supabase nocturno, nombre “Stock Bajo” vs “Faltantes”).
 - **Seguimiento:** atento a cualquier nuevo requerimiento de Arnold; si reporta un faltante que no aparece, pedir captura de Productos (stock/minimo), Faltantes y version.
+
+### 2026-12-18 (tarde) - Faltantes: solo productos con stock asignado o movimientos (ajuste 2)
+
+**Contexto:** despues de validar la regla `25cff7c`, Arnold reporto:
+- 11:38/11:44: se vendio “laca color 1 30 ml roja” (`7707223663557`) y quedo en stock 0 sin salir en Faltantes (envio foto del producto y captura de Productos).
+- 12:09: “Hay productos que aparecen que no les he asignado aun cantidad para que se suba a faltantes. Aunque el producto este en cero solo necesito en faltantes a los que yo le asigne cero”.
+
+**Diagnostico:**
+- La “laca roja” (id 1489) es de base vieja: sin `stock_minimo_alerta`, sin `creado_por`, sin `fecha_ultima_entrada`, pero con una venta registrada; al venderse la ultima unidad queda en 0. La captura de Arnold (stock 0 sin resaltado ni ⚠) indicaba que la app de Millo seguia corriendo con la version anterior (backend sin reiniciar o sin actualizar).
+- El reclamo de las 12:09 corresponde a la regla `25cff7c`: sobre el espejo `puerto_millo` (sync id 17) mostraba **599** faltantes. Desglose: 87 con stock > 0 y en/bajo el minimo; 512 con stock <= 0, de los cuales **488** tenian `creado_por` (admin) pero stock 0, sin `fecha_ultima_entrada`, sin ventas y sin entradas (productos creados sin stock asignado), 11 creados por admin con ventas, 8 de base vieja con ventas, 4 con `fecha_ultima_entrada` y 1 con entradas.
+- Los 488 productos creados con stock 0 sin movimientos eran los que Arnold no queria ver: no les asigno cantidad.
+
+**Cambios (commit `11fa098`):**
+- `routes/productos.js`:
+  - `LOW_STOCK_SQL_CONDITION`: para stock <= 0 ya no se usa `creado_por`; solo `fecha_ultima_entrada IS NOT NULL`, o existen ventas (`detalle_venta`) o entradas (`entradas_stock`). Se mantiene `stock_total > 0 AND stock_total <= stock_minimo_alerta` (minimo > 0).
+  - `shouldShowInLowStockList`: misma regla (sin `creado_por`).
+  - Alta y edicion de producto: `fecha_ultima_entrada` se registra al asignar stock aunque sea 0 (INSERT con `NOW()`; UPDATE y sobrescritura con `CASE WHEN fecha_ultima_entrada IS NULL THEN NOW()`). Asi, un producto viejo al que el cliente le asigna stock 0 queda gestionado y aparece; los que nunca tuvieron asignacion ni movimiento quedan fuera.
+- `fronted/src/pages/ProductTable.js`: `esProductoFaltante` con la misma regla (sin `creado_por`).
+- `test/stock-low-stock.test.js`: 14 pruebas (incluye que un producto creado con stock 0 sin movimientos no aparece, y que uno con stock 0 con venta/entrada/última entrada sí aparece).
+
+**Validacion:**
+- `node --check routes/productos.js` -> OK.
+- `node --test` (todos los archivos de `test/`): **51/51 OK**.
+- `npm run build` en `fronted`: OK.
+- Consulta directa contra Supabase `puerto_millo` (sync 17): **111 faltantes** (87 bajo minimo con stock >0 + 24 agotados con movimiento/última entrada/ventas/entradas). La “laca roja” con stock simulado 0 aparece por tener venta.
+- Consulta directa contra la copia local `drogueria_millo` (dump 16-dic): **87 faltantes** (72 bajo minimo + 15 agotados gestionados).
+- Commit `11fa098` subido a `origin/main`.
+
+**Pendiente de validacion en Millo:** Arnold debe actualizar (`ACTUALIZAR-DESDE-GIT.bat`), reiniciar la app con `INICIAR-APP.bat`, recargar con Ctrl+F5, probar “Stock Bajo” y confirmar que la lista ya muestra solo lo que corresponde (incluida la laca roja en 0). Hasta que Arnold confirme, el ticket sigue abierto.

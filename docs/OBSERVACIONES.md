@@ -103,6 +103,7 @@ Pruebas ejecutadas solo de lectura (GET/SELECT) contra la API local y SQL direct
 - `[x]` **Primera sincronización de Millo a Supabase `puerto_millo`**: ejecutada desde el PC de Millo (sync ids 16 y 17 en estado OK; 3.036 productos, 285 ventas, 380 detalles, 52 entradas y 3 usuarios al 2026-12-18T02:00:02Z). Aplicar migraciones ya quedó corregido en los `.bat`; la columna `costo_unitario` ya existe en Supabase. En este PC de pruebas la tarea y el sync siguen deshabilitados.
 - `[~]` **Respaldo en Millo:** el respaldo del cliente funcionó (se recibió el dump). Verificar que la tarea/programación y el respaldo local queden funcionando allá.
 - **Histórico de atención y feedback del cliente:** ver `docs/FEEDBACK_CLIENTE.md`. Primera atención registrada: 2026-12-18, Arnold Nuevo Electro (Droguería Puerto Millo), calificación **5/5** y lecciones aprendidas (comunicación más breve y sencilla, aclarar “Faltantes” vs “Stock Bajo”, Supabase es espejo nocturno).
+- `[~]` **Ajuste de faltantes del 2026-12-18 (tarde, commit `11fa098`):** excluir productos creados con stock 0 sin stock asignado ni movimientos; para stock <= 0 exigir `fecha_ultima_entrada`, ventas o entradas; registrar `fecha_ultima_entrada` cuando se asigna stock 0. En Supabase `puerto_millo` (sync 17) la lista pasa de 599 a **111** faltantes. **Pendiente validar en Millo con Arnold** (actualizar, reiniciar con `INICIAR-APP.bat`, Ctrl+F5, probar “Stock Bajo”). El ticket sigue abierto hasta su confirmación.
 
 ---
 

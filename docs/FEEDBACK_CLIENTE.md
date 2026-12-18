@@ -11,7 +11,7 @@ Registro de la retroalimentación de los clientes, las incidencias reportadas y 
 
 | Fecha | Cliente | Atención | Calificación | Comentario |
 |---|---|---|---|---|
-| 2026-12-18 | Arnold Nuevo Electro (Droguería Puerto Millo) | Faltantes: producto vendido no aparecía en la lista | **5 / 5** | Calificación breve recibida a las 11:29 a.m. tras validar la prueba y quedar atentos a nuevos requerimientos |
+| 2026-12-18 | Arnold Nuevo Electro (Droguería Puerto Millo) | Faltantes: producto vendido no aparecía en la lista | **5 / 5** | Calificación breve recibida a las 11:29 a.m. tras validar la prueba y quedar atentos a nuevos requerimientos. Luego (12:09 p.m.) reportó un ajuste adicional de la lista; seguimiento abierto hasta confirmación final |
 
 ---
 
@@ -41,6 +41,16 @@ Arnold escribió a las 9:48 a.m.:
 - Se confirmó que la regla de faltantes quedó funcionando en Millo; se le indicó que si un producto llega a 0 o al mínimo y no aparece, envíe captura para revisarlo.
 - Al cierre se le agradeció y se le pidió una calificación breve del servicio (del 1 al 5 o una palabra), quedando atentos a cualquier requerimiento. **Respuesta: “5” (11:29 a.m.)**. Se le agradeció y se confirmó que quedamos atentos a cualquier cosa que necesite. La calificación queda registrada para retroalimentación y futuras mejoras.
 
+### Seguimiento de la misma fecha (tarde): segundo reporte y ajuste de la regla
+
+- **11:38-11:44 a.m.:** Arnold reportó “Se vendió está en cero y no se sube a faltantes” con foto de la “laca color 1 30 ml roja” (`7707223663557`) y captura de Productos mostrando stock 0 sin resaltado. Se revisó: es producto de base vieja, sin mínimo, sin creador, sin `fecha_ultima_entrada`, con una venta registrada; al quedar en 0 debía aparecer con la regla `25cff7c`. La captura sin marca de ⚠ indicaba que la app en Millo seguía con la versión anterior (sin actualizar o sin reiniciar backend).
+- **12:02 p.m.:** se le indicó cerrar la app, ejecutar `ACTUALIZAR-DESDE-GIT.bat`, abrir con `INICIAR-APP.bat`, presionar Ctrl+F5 y probar “Stock Bajo”.
+- **12:09 p.m.:** Arnold respondió: “Hay productos que aparecen que no les he asignado aún cantidad para que se suba a faltantes. Aunque el producto esté en cero solo necesito en faltantes a los que yo le asigne cero”.
+- **Diagnóstico del segundo reporte:** la regla `25cff7c` incluía como gestionados a productos con `creado_por` aunque tuvieran stock 0, sin stock asignado ni movimientos. En el espejo `puerto_millo` (sync 17) eso generaba 599 faltantes: 87 con stock >0 en/bajo mínimo y 512 en 0; de estos, 488 eran productos creados por `admin` con stock 0 sin entradas, ventas ni `fecha_ultima_entrada`. El cliente no quiere esos en Faltantes; solo los que él gestiona/asigna (incluido asignar 0) o que se venden/entran hasta quedar en 0.
+- **12:15 / 12:27 p.m.:** se le pidió confirmar con captura/ejemplo y se le avisó que se ajustaría la lista; leyó los mensajes.
+- **12:34 p.m.:** ajuste implementado y subido (commit `11fa098`): la regla excluye `creado_por` como único criterio; para stock <= 0 exige `fecha_ultima_entrada`, ventas o entradas; y al crear/editar un producto se registra `fecha_ultima_entrada` aunque el stock asignado sea 0. En Supabase (sync 17) la lista pasa de 599 a **111** faltantes (87 bajo mínimo + 24 agotados gestionados), incluyendo la laca roja en 0 y excluyendo los 488 productos creados sin stock asignado. Se pidió a Arnold actualizar, reiniciar con `INICIAR-APP.bat`, Ctrl+F5 y confirmar “Stock Bajo”.
+- **Estado:** pendiente de confirmación de Arnold para cerrar el ticket. La calificación 5/5 recibida a las 11:29 a.m. se conserva; el seguimiento quedo abierto hasta que Arnold confirme que todo está bien.
+
 ### Errores, confusiones y oportunidades de mejora (proceso)
 1. **Primer mensaje demasiado técnico/largo:** el 10:03 a.m. se incluyeron ejemplos de versión (`v25cff7c`), nombre del `.bat`, `Ctrl+F5`, etc., y Arnold respondió “Era no entendí”. Lección: escribir breve, en lenguaje sencillo, una pregunta a la vez; reservar los pasos técnicos para cuando sean imprescindibles y darlos de a uno.
 2. **“No se subió” era ambiguo:** se asumió inicialmente que podía ser el sync a Supabase o la venta; Arnold se refería a la lista de Faltantes. Lección: preguntar primero “¿en qué pantalla o lista no aparece?” antes de revisar versión o sync.
@@ -49,6 +59,9 @@ Arnold escribió a las 9:48 a.m.:
 5. **Mensajes múltiples:** entre las 10:03 y las 11:24 a.m. se enviaron varios mensajes con explicaciones repetidas. Lección: consolidar en 2–3 mensajes breves por atención.
 6. **Versión en Millo no verificada explícitamente:** Arnold validó con una prueba pero no confirmó el texto de versión de la barra. Lección: para futuras validaciones pedir una captura de pantalla completa de la app si es posible; si el cliente no maneja códigos, guiarlo con pasos simples.
 7. **Fricción del nombre:** el cliente dice “Faltantes” y la app muestra “Stock Bajo”. Ya está identificado como mejora de UX en `docs/OBSERVACIONES.md`.
+8. **Actualización sin reinicio completo:** el script `ACTUALIZAR-DESDE-GIT.bat` hace `git pull` e instala dependencias, pero no reinicia el backend; si no se cierran las ventanas negras y se abre de nuevo con `INICIAR-APP.bat`, la app sigue con la lógica anterior. Lección: incluir siempre en las instrucciones “cerrar app → actualizar → abrir con INICIAR-APP.bat → Ctrl+F5”, y pedir confirmación de la versión visible arriba a la derecha. Mejora futura: que el `.bat` de actualización reinicie la app automáticamente.
+9. **“Creado en la app” no equivale a “stock asignado”:** productos creados con stock 0 (o cargados antes) aparecían en Faltantes solo por tener `creado_por`. Lección: la regla de faltantes debe basarse en stock asignado/movimientos/ventas, no en quién creó el registro; validar siempre con datos reales y ejemplos del cliente antes de ampliar una regla.
+10. **Preguntar con ejemplos concretos:** cuando el cliente reporta “productos que aparecen y no deberían”, pedir 2 o 3 códigos concretos o captura antes de cambiar la regla. En este caso se pudo inferir con los datos (488 productos creados con stock 0 sin movimientos), pero un ejemplo ahorra vueltas.
 
 ### Notas internas de coordinación
 - El usuario indicó que Arnold no entiende mucho de códigos y que se le escriba poco; también que en el PC de Millo hay OpenCode en el escritorio, abierto en la carpeta del proyecto, y que podría usarse con un prompt para diagnóstico si hace falta.
