@@ -104,6 +104,7 @@ Pruebas ejecutadas solo de lectura (GET/SELECT) contra la API local y SQL direct
 - `[~]` **Respaldo en Millo:** el respaldo del cliente funcionó (se recibió el dump). Verificar que la tarea/programación y el respaldo local queden funcionando allá.
 - **Histórico de atención y feedback del cliente:** ver `docs/FEEDBACK_CLIENTE.md`. Primera atención registrada: 2026-12-18, Arnold Nuevo Electro (Droguería Puerto Millo), calificación **5/5** y lecciones aprendidas (comunicación más breve y sencilla, aclarar “Faltantes” vs “Stock Bajo”, Supabase es espejo nocturno).
 - `[~]` **Ajuste de faltantes del 2026-12-18 (tarde, commit `11fa098`):** excluir productos creados con stock 0 sin stock asignado ni movimientos; para stock <= 0 exigir `fecha_ultima_entrada`, ventas o entradas; registrar `fecha_ultima_entrada` cuando se asigna stock 0. En Supabase `puerto_millo` (sync 17) la lista pasa de 599 a **111** faltantes. **Pendiente validar en Millo con Arnold** (actualizar, reiniciar con `INICIAR-APP.bat`, Ctrl+F5, probar “Stock Bajo”). El ticket sigue abierto hasta su confirmación.
+- `[~]` **Foco automático en el buscador (2026-12-18, commit `fcb6f3b`):** pedido de Arnold (“dejar el cursor siempre en el buscador” en Productos y Punto de Venta). Hook `useSearchRefocus` + integración en `Productos.js`, `ProductTable.js`, `PuntoDeVenta.js`; 6 tests del hook y build OK. **Pendiente validar en Millo** tras actualizar/reiniciar y Ctrl+F5.
 
 ---
 

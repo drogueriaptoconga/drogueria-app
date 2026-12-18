@@ -1216,3 +1216,21 @@ Un producto aparece en faltantes (boton Stock Bajo) si esta **gestionado** y est
 - Commit `11fa098` subido a `origin/main`.
 
 **Pendiente de validacion en Millo:** Arnold debe actualizar (`ACTUALIZAR-DESDE-GIT.bat`), reiniciar la app con `INICIAR-APP.bat`, recargar con Ctrl+F5, probar “Stock Bajo” y confirmar que la lista ya muestra solo lo que corresponde (incluida la laca roja en 0). Hasta que Arnold confirme, el ticket sigue abierto.
+
+### 2026-12-18 (tarde) - Buscador: devolver el foco automaticamente (Productos y Punto de Venta)
+
+**Pedido del cliente (4:48 p.m.):** “Hay forma de dejar el cursor siempre en el buscador para no tener que dar click de nuevo?”. Al preguntar en cual buscador respondio (4:58 p.m.): “Buscador en ambos”.
+
+**Cambios (commit `fcb6f3b`):**
+- `fronted/src/pages/useSearchRefocus.js` (nuevo): hook que escucha `click` en `document` y devuelve el foco al input del buscador cuando el clic fue en un control que no es campo de texto (botones, filas, radios, checkboxes, labels, etc.). No mueve el foco si el clic es en un `select`, en un campo de texto (`input` de texto/numero, `textarea`, `contenteditable`) o en elementos con `data-no-search-refocus`; permite un `blockedSelector` para desactivarse dentro de formularios/modales y un flag `enabled`.
+- `fronted/src/pages/Productos.js`: usa el hook con `!showForm && !productExistsModal.show` y bloqueo `.form-overlay, .modal-overlay`; al cerrar/ocultar el formulario o cerrar el modal de producto existente vuelve a enfocar el buscador.
+- `fronted/src/pages/ProductTable.js`: boton “Editar” con `data-no-search-refocus` para no mover el foco al buscador cuando se abre el formulario de edicion.
+- `fronted/src/pages/PuntoDeVenta.js`: usa el hook con `!showConfirmation && !showFactura && !isLoading` y bloqueo `.modal-overlay, .factura-modal`; al cambiar el tipo de venta (`select`) vuelve al buscador; al abrir la confirmacion enfoca el primer campo del modal (o el boton Confirmar si no hay campos) y al abrir la factura enfoca el primer boton, para que lo tipeado no caiga en el buscador detras; al cerrar la factura vuelve al buscador.
+- `fronted/src/pages/useSearchRefocus.test.js` (nuevo): 6 pruebas (boton devuelve foco, campo de texto conserva foco, select no mueve, bloqueo por modal, `data-no-search-refocus`, deshabilitado).
+
+**Validacion:**
+- `npm test -- --watchAll=false useSearchRefocus` (CI=true) -> **6/6 OK**.
+- `npm run build` en `fronted` -> OK.
+- Commit `fcb6f3b` subido a `origin/main`.
+
+**Pendiente de validacion en Millo:** Arnold debe actualizar/reiniciar (mismas instrucciones: cerrar app, `ACTUALIZAR-DESDE-GIT.bat`, `INICIAR-APP.bat`, Ctrl+F5) y confirmar que el cursor vuelve solo al buscador en Productos y Punto de Venta, y que Faltantes quedo bien. Ticket abierto.
