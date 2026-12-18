@@ -15,6 +15,7 @@ Aplicación fullstack de inventario y ventas para una droguería.
 - **Autenticación:** propia, con token Bearer y sesiones en memoria; contraseñas con `scrypt`.
 - **Base de datos:** PostgreSQL (local, remota o Supabase) configurada por `.env`.
 - **Idioma:** UI, mensajes de error y documentación en español. Mantén esa convención.
+- **Español latino de Colombia al comunicarse con clientes/usuarios:** usar tú/usted (ej.: “haz”, “cierra”, “ejecuta”, “abre”, “presiona”, “prueba”, “cuéntame”, “puedes”, “escribes”). Evitar el voseo rioplatense (“hacé”, “cerrá”, “ejecutá”, “abrí”, “presioná”, “probá”, “contame”, “podés”, “escribís”).
 
 ---
 
