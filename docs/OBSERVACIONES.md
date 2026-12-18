@@ -102,6 +102,7 @@ Pruebas ejecutadas solo de lectura (GET/SELECT) contra la API local y SQL direct
 - `[x]` **Validar en Millo la regla general de faltantes** (commit `25cff7c`): Stock Bajo debe mostrar todos los productos gestionados (creados en la app, con stock, entradas o ventas) agotados o en/bajo el mínimo. **Validado con Arnold el 2026-12-18 11:23 a.m.:** probó y confirmó "Hice una prueba y está bien". El caso reportado (Diosmina `7705959501396`, stock 21 / mínimo 10) era comportamiento esperado: al vender 1 unidad o 1 sobre queda en 20 u 11, por encima del mínimo; no debía aparecer en Faltantes.
 - `[x]` **Primera sincronización de Millo a Supabase `puerto_millo`**: ejecutada desde el PC de Millo (sync ids 16 y 17 en estado OK; 3.036 productos, 285 ventas, 380 detalles, 52 entradas y 3 usuarios al 2026-12-18T02:00:02Z). Aplicar migraciones ya quedó corregido en los `.bat`; la columna `costo_unitario` ya existe en Supabase. En este PC de pruebas la tarea y el sync siguen deshabilitados.
 - `[~]` **Respaldo en Millo:** el respaldo del cliente funcionó (se recibió el dump). Verificar que la tarea/programación y el respaldo local queden funcionando allá.
+- **Histórico de atención y feedback del cliente:** ver `docs/FEEDBACK_CLIENTE.md`. Primera atención registrada: 2026-12-18, Arnold Nuevo Electro (Droguería Puerto Millo), calificación **5/5** y lecciones aprendidas (comunicación más breve y sencilla, aclarar “Faltantes” vs “Stock Bajo”, Supabase es espejo nocturno).
 
 ---
 
