@@ -5,6 +5,7 @@ import ProductForm from './ProductForm';
 import ProductTable from './ProductTable';
 import SearchFilters from './SearchFilters';
 import ProductExistsModal from './ProductExistsModal';
+import useSearchRefocus from './useSearchRefocus';
 import { getCurrentUser } from '../auth';
 
 const Productos = () => {
@@ -40,6 +41,16 @@ const Productos = () => {
         handleCodigoBlur // Nueva función añadida
     } = useProductosLogic();
 
+    // Mantener el cursor en el buscador despues de usar botones, filtros o la tabla,
+    // salvo mientras haya un formulario o modal abierto.
+    useSearchRefocus(searchRef, !showForm && !productExistsModal.show, '.form-overlay, .modal-overlay');
+
+    const enfocarBuscador = () => {
+        window.requestAnimationFrame(() => {
+            if (searchRef.current) searchRef.current.focus({ preventScroll: true });
+        });
+    };
+
     return (
         <div className="productos-container">
             <h1>Gestión de Productos</h1>
@@ -50,7 +61,11 @@ const Productos = () => {
                 product={productExistsModal.product}
                 context={productExistsModal.context}
                 onResponse={handleModalResponse}
-                onClose={closeModal}
+                onClose={() => {
+                    const estabaEnFormulario = showForm;
+                    closeModal();
+                    if (!estabaEnFormulario) enfocarBuscador();
+                }}
             />
             
             {/* Mensaje Global */}
@@ -80,6 +95,7 @@ const Productos = () => {
                         closeModal();
                         if (showForm) {
                             setShowForm(false);
+                            enfocarBuscador();
                         } else {
                             openCreateForm();
                         }

@@ -1,6 +1,7 @@
 import API_BASE from '../api';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import axios from 'axios';
+import useSearchRefocus from './useSearchRefocus';
 import './PuntoDeVenta.css';
 
 const PuntoDeVenta = () => {
@@ -27,6 +28,20 @@ const PuntoDeVenta = () => {
     const submitLockRef = useRef(false);
     const cartRef = useRef([]);
     const cartItemIdRef = useRef(0);
+
+    // Tras cualquier clic en botones, filas, radios o checkboxes el cursor vuelve al
+    // buscador; mientras el modal de confirmacion o la factura esten abiertos no se mueve.
+    useSearchRefocus(
+        searchInputRef,
+        !showConfirmation && !showFactura && !isLoading,
+        '.modal-overlay, .factura-modal'
+    );
+
+    const enfocarBuscador = () => {
+        if (searchInputRef.current) {
+            searchInputRef.current.focus({ preventScroll: true });
+        }
+    };
 
     const nextCartItemId = () => {
         cartItemIdRef.current += 1;
@@ -152,6 +167,7 @@ const PuntoDeVenta = () => {
         );
         cartRef.current = updatedCart;
         setCart(updatedCart);
+        enfocarBuscador();
     };
 
     const handleProcesarVenta = useCallback(() => {
@@ -336,6 +352,28 @@ const PuntoDeVenta = () => {
             searchInputRef.current.focus();
         }
     }, []);
+
+    // Al abrir la confirmación o la factura, llevar el foco al primer campo/botón del modal
+    // para que lo que se escriba no termine en el buscador que queda detrás.
+    useEffect(() => {
+        if (!showConfirmation) return undefined;
+        const timer = setTimeout(() => {
+            const firstInput = document.querySelector('.modal-content input');
+            const confirmar = document.querySelector('.modal-content .btn-confirm');
+            if (firstInput) firstInput.focus();
+            else if (confirmar) confirmar.focus();
+        }, 0);
+        return () => clearTimeout(timer);
+    }, [showConfirmation]);
+
+    useEffect(() => {
+        if (!showFactura) return undefined;
+        const timer = setTimeout(() => {
+            const firstButton = document.querySelector('.factura-actions button');
+            if (firstButton) firstButton.focus();
+        }, 0);
+        return () => clearTimeout(timer);
+    }, [showFactura]);
 
     // Cerrar resultados de búsqueda al hacer clic fuera o con Escape
     useEffect(() => {
@@ -739,7 +777,15 @@ const PuntoDeVenta = () => {
                             Total: {Number(facturaVenta.total).toLocaleString('es-CO')}
                         </p>
                         <div className="factura-actions">
-                            <button className="btn-secondary" onClick={() => setShowFactura(false)}>Cerrar</button>
+                            <button
+                                className="btn-secondary"
+                                onClick={() => {
+                                    setShowFactura(false);
+                                    enfocarBuscador();
+                                }}
+                            >
+                                Cerrar
+                            </button>
                             <button className="btn-primary" onClick={imprimirFactura}>Imprimir / Guardar PDF</button>
                         </div>
                     </div>

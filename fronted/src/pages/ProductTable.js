@@ -116,6 +116,7 @@ const ProductTable = ({ productos, showLowStock, handleEdit, handleDelete, isLoa
                                                     onClick={() => handleEdit(producto)}
                                                     disabled={isLoading}
                                                     style={{ marginRight: '4px' }}
+                                                    data-no-search-refocus
                                                 >
                                                     Editar
                                                 </button>
