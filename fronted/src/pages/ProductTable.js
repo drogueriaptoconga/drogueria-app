@@ -1,14 +1,14 @@
 import React from 'react';
 import { getExpirationStatus, formatDate, formatPrice } from './productUtils';
 
-// Misma regla que el backend: productos gestionados (creados en la app, con stock,
-// entradas o ventas) que estan agotados o en/bajo el minimo.
+// Misma regla que el backend: productos gestionados (con stock, stock asignado/entradas
+// o ventas) que estan agotados o en/bajo el minimo. Los creados sin asignar stock que
+// nunca tuvieron movimiento no aparecen aunque esten en 0.
 const esProductoFaltante = (producto) => {
     if (!producto) return false;
     const stockTotal = Number(producto.stock_total) || 0;
     const tieneEntrada = producto.fecha_ultima_entrada !== null && producto.fecha_ultima_entrada !== undefined && producto.fecha_ultima_entrada !== '';
-    const creadoPor = producto.creado_por === null || producto.creado_por === undefined ? '' : String(producto.creado_por).trim();
-    const gestionado = stockTotal > 0 || tieneEntrada || creadoPor !== '' || producto.tiene_ventas === true || producto.tiene_entradas === true;
+    const gestionado = stockTotal > 0 || tieneEntrada || producto.tiene_ventas === true || producto.tiene_entradas === true;
     if (!gestionado) return false;
     if (stockTotal <= 0) return true;
 

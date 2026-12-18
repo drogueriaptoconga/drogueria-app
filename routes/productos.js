@@ -36,14 +36,14 @@ function getAuditUser(req) {
     return { userId, userName };
 }
 
-// Regla general de faltantes: se muestran los productos gestionados (ingresados en la app,
-// con stock, con entradas o con ventas) cuando estan agotados o en/bajo el minimo.
-// Los productos de la base vieja que nunca se gestionaron no aparecen.
+// Regla de faltantes: se muestran los productos gestionados (con stock actual,
+// stock asignado/entradas, ventas o salidas) cuando estan agotados o en/bajo el minimo.
+// Los productos de la base vieja o creados sin asignar stock que nunca tuvieron
+// movimiento no aparecen aunque esten en 0.
 const LOW_STOCK_SQL_CONDITION = `(
     (stock_total > 0 AND stock_minimo_alerta IS NOT NULL AND stock_minimo_alerta > 0 AND stock_total <= stock_minimo_alerta)
     OR (stock_total <= 0 AND (
         fecha_ultima_entrada IS NOT NULL
-        OR (creado_por IS NOT NULL AND TRIM(creado_por) <> '')
         OR EXISTS (SELECT 1 FROM detalle_venta dv WHERE dv.producto_id = productos.id)
         OR EXISTS (SELECT 1 FROM entradas_stock es WHERE es.producto_id = productos.id)
     ))
@@ -54,8 +54,7 @@ function shouldShowInLowStockList(producto) {
 
     const stockTotal = Number(producto.stock_total) || 0;
     const tieneEntrada = producto.fecha_ultima_entrada !== null && producto.fecha_ultima_entrada !== undefined && producto.fecha_ultima_entrada !== '';
-    const creadoPor = producto.creado_por === null || producto.creado_por === undefined ? '' : String(producto.creado_por).trim();
-    const gestionado = stockTotal > 0 || tieneEntrada || creadoPor !== '' || producto.tiene_ventas === true || producto.tiene_entradas === true;
+    const gestionado = stockTotal > 0 || tieneEntrada || producto.tiene_ventas === true || producto.tiene_entradas === true;
 
     if (!gestionado) return false;
     if (stockTotal <= 0) return true;
@@ -361,7 +360,7 @@ router.post('/', requireAdmin, async (req, res) => {
                     margen_sobre = $16, margen_caja = $17,
                     venta_exclusiva_sobre = $18, cantidad_solo_sobre = $19, precio_solo_sobre = $20, margen_solo_sobre = $21,
                     venta_exclusiva_caja = $22, cantidad_solo_caja = $23, precio_solo_caja = $24, margen_solo_caja = $25,
-                    fecha_ultima_entrada = CASE WHEN $4 > 0 AND fecha_ultima_entrada IS NULL THEN NOW() ELSE fecha_ultima_entrada END,
+                    fecha_ultima_entrada = CASE WHEN fecha_ultima_entrada IS NULL THEN NOW() ELSE fecha_ultima_entrada END,
                     fecha_modificacion = NOW(), modificado_por = $26
                 WHERE id = $27
                 RETURNING id
@@ -397,7 +396,7 @@ router.post('/', requireAdmin, async (req, res) => {
                     venta_exclusiva_sobre, cantidad_solo_sobre, precio_solo_sobre, margen_solo_sobre,
                     venta_exclusiva_caja, cantidad_solo_caja, precio_solo_caja, margen_solo_caja,
                     fecha_creacion, fecha_modificacion, creado_por, modificado_por, fecha_ultima_entrada
-                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, NOW(), NOW(), $28, $29, CASE WHEN $6 > 0 THEN NOW() ELSE NULL END)
+                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, NOW(), NOW(), $28, $29, NOW())
                 RETURNING id
             `;
 
@@ -493,7 +492,7 @@ router.put('/:id', requireAdmin, async (req, res) => {
                 margen_sobre = $17, margen_caja = $18,
                 venta_exclusiva_sobre = $19, cantidad_solo_sobre = $20, precio_solo_sobre = $21, margen_solo_sobre = $22,
                 venta_exclusiva_caja = $23, cantidad_solo_caja = $24, precio_solo_caja = $25, margen_solo_caja = $26,
-                fecha_ultima_entrada = CASE WHEN $5 > 0 AND fecha_ultima_entrada IS NULL THEN NOW() ELSE fecha_ultima_entrada END,
+                fecha_ultima_entrada = CASE WHEN fecha_ultima_entrada IS NULL THEN NOW() ELSE fecha_ultima_entrada END,
                 fecha_modificacion = NOW(), modificado_por = $27
             WHERE id = $28
         `;

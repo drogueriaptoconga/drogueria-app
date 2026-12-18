@@ -7,8 +7,13 @@ test('producto de base vieja con stock 0, sin minimo, sin entradas, sin ventas y
   assert.equal(productosModule.shouldShowInLowStockList(producto), false);
 });
 
-test('producto con stock 0, sin minimo pero creado en la app aparece como faltante', () => {
+test('producto con stock 0, sin minimo, creado en la app pero sin stock asignado ni movimientos NO aparece como faltante', () => {
   const producto = { stock_total: 0, stock_minimo_alerta: null, creado_por: 'admin' };
+  assert.equal(productosModule.shouldShowInLowStockList(producto), false);
+});
+
+test('producto con stock 0, sin minimo pero con stock asignado/ultima entrada aparece como faltante', () => {
+  const producto = { stock_total: 0, stock_minimo_alerta: null, fecha_ultima_entrada: '2026-12-18T10:00:00Z' };
   assert.equal(productosModule.shouldShowInLowStockList(producto), true);
 });
 
@@ -27,9 +32,14 @@ test('producto con stock 0, minimo configurado y con entrada registrada aparece 
   assert.equal(productosModule.shouldShowInLowStockList(producto), true);
 });
 
-test('producto con stock negativo creado en la app aparece como faltante', () => {
-  const producto = { stock_total: -2, stock_minimo_alerta: null, creado_por: 'admin' };
+test('producto con stock negativo y ventas aparece como faltante', () => {
+  const producto = { stock_total: -2, stock_minimo_alerta: null, tiene_ventas: true };
   assert.equal(productosModule.shouldShowInLowStockList(producto), true);
+});
+
+test('producto con stock negativo creado en la app pero sin movimientos NO aparece como faltante', () => {
+  const producto = { stock_total: -2, stock_minimo_alerta: null, creado_por: 'admin' };
+  assert.equal(productosModule.shouldShowInLowStockList(producto), false);
 });
 
 test('producto con stock mayor a 0 y en el limite del minimo aparece como faltante', () => {
@@ -57,7 +67,7 @@ test('producto con stock mayor a 0 y sin minimo no aparece como faltante', () =>
   assert.equal(productosModule.shouldShowInLowStockList(producto), false);
 });
 
-test('producto con creado_por vacio no cuenta como ingresado en la app', () => {
-  const producto = { stock_total: 0, stock_minimo_alerta: 5, creado_por: '   ' };
+test('producto con creado_por y stock 0 pero sin stock asignado ni movimientos no cuenta como gestionado', () => {
+  const producto = { stock_total: 0, stock_minimo_alerta: 5, creado_por: 'admin' };
   assert.equal(productosModule.shouldShowInLowStockList(producto), false);
 });
