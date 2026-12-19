@@ -1215,7 +1215,7 @@ Un producto aparece en faltantes (boton Stock Bajo) si esta **gestionado** y est
 - Consulta directa contra la copia local `drogueria_millo` (dump 16-dic): **87 faltantes** (72 bajo minimo + 15 agotados gestionados).
 - Commit `11fa098` subido a `origin/main`.
 
-**Pendiente de validacion en Millo:** Arnold debe actualizar (`ACTUALIZAR-DESDE-GIT.bat`), reiniciar la app con `INICIAR-APP.bat`, recargar con Ctrl+F5, probar “Stock Bajo” y confirmar que la lista ya muestra solo lo que corresponde (incluida la laca roja en 0). Hasta que Arnold confirme, el ticket sigue abierto.
+**Validacion en Millo (faltantes):** Arnold confirmo a las 8:03 p.m. del 2026-12-18: “He echo pruebas a la parte faltantes y hasta ahora todo va bien”. Ajuste de faltantes validado. El ticket sigue abierto solo por la validacion del foco automatico en el buscador, que Arnold indico a las 8:04 p.m. que aun no ha revisado (“Lo del cursor no le revisado”, “Te voy contando”).
 
 ### 2026-12-18 (tarde) - Buscador: devolver el foco automaticamente (Productos y Punto de Venta)
 
@@ -1233,4 +1233,4 @@ Un producto aparece en faltantes (boton Stock Bajo) si esta **gestionado** y est
 - `npm run build` en `fronted` -> OK.
 - Commit `fcb6f3b` subido a `origin/main`.
 
-**Pendiente de validacion en Millo:** Arnold debe actualizar/reiniciar (mismas instrucciones: cerrar app, `ACTUALIZAR-DESDE-GIT.bat`, `INICIAR-APP.bat`, Ctrl+F5) y confirmar que el cursor vuelve solo al buscador en Productos y Punto de Venta, y que Faltantes quedo bien. Ticket abierto.
+**Pendiente de validacion en Millo:** Arnold indico a las 8:04 p.m. que aun no ha revisado el cambio del cursor (“Lo del cursor no le revisado”, “Te voy contando”). Se le respondio a las 8:06 p.m. recordando los pasos si aun no habia actualizado despues de las 5 p.m. (cerrar app, `ACTUALIZAR-DESDE-GIT.bat`, `INICIAR-APP.bat`, Ctrl+F5) y probar en Productos y Punto de Venta. Ticket abierto hasta que confirme. El chat de WhatsApp queda abierto en la pestana del agente (tab `1445052316`) para seguir atentos.
