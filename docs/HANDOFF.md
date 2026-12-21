@@ -1280,3 +1280,24 @@ Un producto aparece en faltantes (boton Stock Bajo) si esta **gestionado** y est
 - `npm run build` en `fronted` -> OK.
 
 **Commits:** este cambio se sube a `origin/main` junto con la actualizacion de esta documentacion (20-dic).
+
+### 2026-12-20 (noche) - “Por Vencer” EN DEFINICION: no modificar hasta confirmar la regla
+
+**Reporte de Arnold (5:08 p.m.):** “REPORTES | Módulo: por vencer | Qué pasó: sube productos con stock en cero. | Qué debería pasar: subir productos próximos a vencer con stock disponible”.
+
+**Regla vigente validada (solo lectura, sin cambios):**
+- `GET /api/productos?warning=true` (botón “Por Vencer” en Productos) filtra solo por fecha: `fecha_vencimiento IS NOT NULL AND fecha_vencimiento >= CURRENT_DATE AND fecha_vencimiento <= CURRENT_DATE + COALESCE(dias_alerta_vencimiento, 0) días`. **No filtra por stock** ni por productos gestionados.
+- El contador `por_vencer` de `/api/productos/estadisticas` usa la misma condición de fecha, también sin stock. El frontend no aplica filtro adicional de stock.
+- Badge de fila: `productUtils.getExpirationStatus` marca “Por vencer” solo si `dias_alerta_vencimiento` es verdadero y `días restantes <= días de alerta`; si es nulo/0 no marca (con 0 el backend incluiría solo el día de hoy).
+- `GET /api/productos/alertas/vencimientos` usa ventana fija de 7 días y límite 10 (distinto del botón; OBS-07).
+- “Vencidos” (`?expired=true`) filtra solo `fecha_vencimiento < CURRENT_DATE`, sin stock.
+
+**Datos (solo lectura):**
+- Espejo Supabase `puerto_millo` (sync id 19, `2026-12-20T02:00:07Z`, 3.106 productos): **95 en Por Vencer**, **50 con stock > 0** y **45 en stock 0** (0 negativos; 27 de los 45 con stock mínimo configurado); los 95 con `dias_alerta_vencimiento` configurado y vencimiento entre **2027-01-01 y 2027-03-15**. Ejemplos en 0: Farmadryl rosado loción 100 ml (`7703454124942`, vence 2027-01-01, alerta 90), Intibon jabón íntimo saché (`7702277468349`), Intimazul ducha íntima vinagre (`7703109205026`), Levofloxacina 500 mg (`7702057712327`), Esomeprazol 20 mg Laproff (`7703038518747`).
+- Copia local `drogueria_millo` (dump 16-dic, fecha 2026-12-20): 86 en Por Vencer (21 con stock, 65 en 0).
+
+**Conversación con Arnold:** a las 8:39 p.m. se explicó en lenguaje natural la regla actual y se preguntó: 1) si solo se muestran los que tengan stock disponible mayor a 0 y se ocultan los de 0; 2) si el contador también cuenta solo los que tienen stock; 3) si se mantienen los días de alerta por producto como están hoy; 4) si “Vencidos” también se filtra por stock o se deja igual. Respuesta: **pendiente**.
+
+**Acuerdo:** no modificar código ni datos de “Por Vencer” hasta que Arnold y el usuario definan claramente la regla. Todo el detalle (regla vigente, datos, conversación, preguntas y propuesta) está en `docs/REGLA_POR_VENCER.md`. Al definirla: documentar la regla final en `AGENTS.md` y aquí, implementar, probar, y pedir a Arnold que actualice con `ACTUALIZAR-DESDE-GIT.bat`, reinicie con `INICIAR-APP.bat`, Ctrl+F5 y haga pruebas.
+
+**Ticket de Traslados también pendiente:** Arnold reportó a las 3:18 p.m. “Módulo: traslados — hay que pistolear hasta tres veces para que escoja el producto; debería pistolear una sola vez”. Aún no se ha modificado `Traslados.js` para esto.

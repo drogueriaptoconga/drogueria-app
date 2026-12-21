@@ -390,3 +390,4 @@ Nunca commitees `.env`, dumps ni respaldos. `.gitignore` ya cubre `.env`, `*.sql
 8. **Prueba con `node --check` y los tests relevantes**; reporta qué ejecutaste y qué no.
 9. **Actualiza `docs/HANDOFF.md`** al terminar: qué hiciste, archivos, comandos, riesgos y siguiente paso.
 10. **Si algo está ambiguo, pregunta** antes de borrar o sobrescribir trabajo existente.
+11. **Regla de “Por Vencer” en definición (2026-12-20):** no modificar la condición de `warning=true`, el contador `por_vencer` ni datos de vencimientos hasta que Arnold y el usuario confirmen la regla. Estado, regla vigente, datos, conversación y preguntas abiertas en `docs/REGLA_POR_VENCER.md`.
