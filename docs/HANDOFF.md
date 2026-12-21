@@ -1234,3 +1234,34 @@ Un producto aparece en faltantes (boton Stock Bajo) si esta **gestionado** y est
 - Commit `fcb6f3b` subido a `origin/main`.
 
 **Pendiente de validacion en Millo:** Arnold indico a las 8:04 p.m. que aun no ha revisado el cambio del cursor (“Lo del cursor no le revisado”, “Te voy contando”). Se le respondio a las 8:06 p.m. recordando los pasos si aun no habia actualizado despues de las 5 p.m. (cerrar app, `ACTUALIZAR-DESDE-GIT.bat`, `INICIAR-APP.bat`, Ctrl+F5) y probar en Productos y Punto de Venta. Ticket abierto hasta que confirme. El chat de WhatsApp queda abierto en la pestana del agente (tab `1445052316`) para seguir atentos.
+
+### 2026-12-20 - Punto de Venta: escaneo con pistola (codigos ambiguos y respuestas viejas)
+
+**Reporte del cliente (via usuario):** Arnold dijo que al pistolear un producto para vender, a veces tiene que hacerlo varias veces.
+
+**Validacion realizada (copia local `drogueria_millo` + datos reales del espejo Supabase sync id 19, 2026-12-20T02:00:07Z; sin tocar datos reales de Millo):**
+- **Codigos que devuelven varios productos:** el POS busca con `ILIKE '%termino%'` sobre codigo y nombre y solo agrega si `response.data.length === 1`. En los datos reales de Millo hay **11 codigos EAN escaneables** que devuelven 2 productos: 4 duplicados viejos con sufijo `a` (Savital `7702006208529` vs `7702006208529a`, Fungisterol 200/100, Medicasp `650240029158` vs `650240029158a`), 4 de Samy con sufijo `#...` (`7703378006720#...`, etc.), 1 de ampolla Biocres (`703980774809` vs `0703980774809`), 1 de chupo (`693363864176` vs `6933638641762`) y 1 de esparadrapo (`177072703695` vs `17707270369546`). Al escanear Savital o Medicasp el POS respondia "Producto no encontrado o búsqueda ambigua." y no agregaba.
+- **Carrera de respuestas:** cada tecla disparaba una busqueda y no se descartaban respuestas viejas; al escanear rapido (como pistola), respuestas de prefijos (`770`, `7702`, ...) llegaban despues y dejaban el desplegable con hasta **2.098 resultados** aunque el producto ya estuviera en el carrito. Reproducido en navegador local; es intermitente segun el orden de llegada.
+- **Enter leia `searchTerm` de estado** en vez del valor actual del input y no codificaba la URL.
+- **Al repetir un producto ya agregado en todas sus presentaciones** se mostraba el error sin limpiar el buscador, dejando el codigo en el input para el siguiente escaneo.
+
+**Cambios (frontend):**
+- `fronted/src/pages/posScannerUtils.js` (nuevo): `normalizarTerminoEscaneo` y `elegirProductoEscaneado(candidatos, termino)`: si hay 1 candidato lo elige; si hay un unico candidato con `stock_total > 0` lo prefiere; si hay una unica coincidencia exacta de codigo (normalizado) la elige; si persiste la duda devuelve `null` para escoger de la lista.
+- `fronted/src/pages/PuntoDeVenta.js`:
+  - Busqueda de sugerencias con retardo de 180 ms, `searchRequestIdRef` para ignorar respuestas atrasadas y limpieza del timer al desmontar.
+  - Enter lee `e.currentTarget.value`, normaliza, codifica con `encodeURIComponent`, cancela sugerencias pendientes y consulta el backend.
+  - Al escanear: auto-agrega segun `elegirProductoEscaneado`; si no hay resultados muestra "Producto no encontrado." y limpia el buscador; si hay varios sin resolucion muestra la lista, el mensaje "Hay varios productos con ese código. Selecciona el correcto en la lista." y deja el texto seleccionado para que el siguiente escaneo lo reemplace.
+  - `addToCart` cancela sugerencias pendientes, limpia buscador/resultados y devuelve el foco al buscador tambien cuando el producto ya estaba en todas sus presentaciones.
+- `fronted/src/pages/posScannerUtils.test.js` (nuevo): 8 pruebas de seleccion/normalizacion.
+- `fronted/src/pages/PuntoDeVenta.test.js`: pruebas actualizadas y nuevas (escaneo ambiguo prefiere el de stock, respuestas viejas no rellenan resultados tras agregar, limpieza al repetir producto agotado en presentaciones); 6 pruebas en total.
+
+**Validacion:**
+- `npm test -- --watchAll=false PuntoDeVenta` (CI=true) -> **6/6 OK**.
+- `npm test -- --watchAll=false posScannerUtils` (CI=true) -> **8/8 OK**.
+- `npm test -- --watchAll=false useSearchRefocus` (CI=true) -> **6/6 OK**.
+- `npm run build` en `fronted` -> OK.
+- Prueba real en navegador local (Punto de Venta, base `drogueria_millo` de pruebas, sin procesar ventas): escanear `7702006208529` agrego Savital de $18.000 en el primer intento; `650240029158` agrego Medicasp de $32.000; dos escaneos sincronicos seguidos agregaron ambos productos y el desplegable quedo en 0 resultados tras 2.5 s (antes quedaba con 2.098). Servidores y pestana de prueba cerrados.
+
+**Riesgo / nota:** la seleccion automatica prefiere el unico producto con stock disponible cuando el codigo coincide con duplicados viejos en 0 (necesario para Samy y similares). Si varios candidatos tienen stock o ninguno, muestra la lista para escoger. No requiere cambios de base ni backend.
+
+**Pendiente de validacion en Millo:** Arnold debe actualizar (`ACTUALIZAR-DESDE-GIT.bat`), reiniciar con `INICIAR-APP.bat`, Ctrl+F5 y probar el escaneo en Punto de Venta. El chat de WhatsApp pide iniciar sesion con QR otra vez; queda pendiente avisarle cuando se pueda.

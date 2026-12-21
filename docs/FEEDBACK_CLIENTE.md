@@ -76,3 +76,15 @@ Arnold escribió a las 9:48 a.m.:
 - `docs/HANDOFF.md`: bitácora técnica del 2026-12-18.
 - `docs/OBSERVACIONES.md`: pendientes operativos actualizados (faltantes validados y sync OK).
 - Commits: `e2178a2` (documentación de la validación).
+
+---
+
+## 2026-12-20 — Punto de Venta: escaneo con pistola
+
+- **Reporte:** Arnold dijo que al pistolear un producto para vender, a veces tiene que repetir el escaneo varias veces.
+- **Validación en local (copia `drogueria_millo`; sin tocar datos reales ni procesar ventas):**
+  - En el espejo real de Millo (sync id 19, 2026-12-20T02:00:07Z) hay 11 códigos EAN escaneables que devuelven 2 productos por búsqueda parcial: duplicados viejos con sufijo `a` (Savital `7702006208529` vs `7702006208529a`; Medicasp `650240029158` vs `650240029158a`; Fungisterol 200 y 100), Samy con sufijo `#...`, ampolla Biocres, chupo y esparadrapo. El POS mostraba “Producto no encontrado o búsqueda ambigua.” y no agregaba.
+  - Carrera de búsquedas: cada tecla disparaba una petición y no se descartaban respuestas viejas; al escanear rápido quedaban hasta 2.098 resultados en el desplegable después de agregar el producto (intermitente).
+  - Al repetir un producto ya presente en todas sus presentaciones no se limpiaba el buscador.
+- **Corrección (2026-12-20):** `posScannerUtils.js` (nuevo) + `PuntoDeVenta.js`: retraso de 180 ms para sugerencias, descarte de respuestas viejas por ID de petición, Enter lee el valor actual del input, selección automática prefiriendo el único producto con stock o la coincidencia exacta, lista para escoger en caso de duda, y limpieza completa del buscador al agregar/repetir. Pruebas: `posScannerUtils.test.js` (8), `PuntoDeVenta.test.js` (6), `useSearchRefocus.test.js` (6); build OK; prueba real en navegador local con Savital, Medicasp y dos escaneos sincrónicos seguidos (ambos agregados y desplegable en 0).
+- **Pendiente:** Arnold debe actualizar (`ACTUALIZAR-DESDE-GIT.bat`), reiniciar con `INICIAR-APP.bat`, Ctrl+F5 y probar; WhatsApp Web pide QR de nuevo, avisarle cuando esté disponible. Ticket abierto hasta su confirmación.
