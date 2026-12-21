@@ -2,6 +2,7 @@ import API_BASE from '../api';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import axios from 'axios';
 import useSearchRefocus from './useSearchRefocus';
+import { elegirProductoEscaneado, normalizarTerminoEscaneo } from './posScannerUtils';
 import './PuntoDeVenta.css';
 
 const PuntoDeVenta = () => {
@@ -28,6 +29,8 @@ const PuntoDeVenta = () => {
     const submitLockRef = useRef(false);
     const cartRef = useRef([]);
     const cartItemIdRef = useRef(0);
+    const searchRequestIdRef = useRef(0);
+    const searchDebounceRef = useRef(null);
 
     // Tras cualquier clic en botones, filas, radios o checkboxes el cursor vuelve al
     // buscador; mientras el modal de confirmacion o la factura esten abiertos no se mueve.
@@ -53,44 +56,103 @@ const PuntoDeVenta = () => {
         setTimeout(() => setMessage(null), 3000);
     };
 
-    const handleSearch = async (e) => {
-        const query = e.target.value;
+    const cancelarBusquedaSugerencias = () => {
+        if (searchDebounceRef.current) {
+            clearTimeout(searchDebounceRef.current);
+            searchDebounceRef.current = null;
+        }
+        searchRequestIdRef.current += 1;
+    };
+
+    useEffect(() => () => {
+        if (searchDebounceRef.current) {
+            clearTimeout(searchDebounceRef.current);
+            searchDebounceRef.current = null;
+        }
+    }, []);
+
+    const handleSearch = (e) => {
+        const query = e.target.value ?? '';
         setSearchTerm(query);
-        if (query.length > 2) {
+        if (searchDebounceRef.current) {
+            clearTimeout(searchDebounceRef.current);
+            searchDebounceRef.current = null;
+        }
+
+        const term = normalizarTerminoEscaneo(query);
+        const requestId = ++searchRequestIdRef.current;
+        if (term.length <= 2) {
+            setSearchResults([]);
+            return;
+        }
+
+        // Pequeno retraso para no lanzar una busqueda por cada tecla de la pistola.
+        searchDebounceRef.current = setTimeout(async () => {
+            searchDebounceRef.current = null;
             try {
-                const response = await axios.get(`${API_BASE}/api/productos?search=${query}`);
-                setSearchResults(response.data);
+                const response = await axios.get(`${API_BASE}/api/productos?search=${encodeURIComponent(term)}`);
+                if (requestId === searchRequestIdRef.current) {
+                    setSearchResults(Array.isArray(response.data) ? response.data : []);
+                }
             } catch (error) {
+                if (requestId !== searchRequestIdRef.current) return;
                 console.error('Error al buscar productos:', error);
                 showMessage('Error al buscar productos', 'error');
             }
-        } else {
-            setSearchResults([]);
-        }
+        }, 180);
     };
 
     const handleSearchKeyDown = async (e) => {
-        if (e.key === 'Enter') {
-            // El lector termina cada codigo con Enter; evita que llegue al manejador global o al modal.
-            e.preventDefault();
-            e.stopPropagation();
-            if (searchTerm.trim() !== '') {
-                try {
-                    const response = await axios.get(`${API_BASE}/api/productos?search=${searchTerm}`);
-                    if (response.data.length === 1) {
-                        addToCart(response.data[0]);
-                    } else {
-                        showMessage('Producto no encontrado o búsqueda ambigua.', 'error');
-                    }
-                } catch (error) {
-                    console.error('Error al buscar producto por código:', error);
-                    showMessage('Error al buscar producto.', 'error');
-                }
+        if (e.key !== 'Enter') return;
+        // El lector termina cada codigo con Enter; evita que llegue al manejador global o al modal.
+        e.preventDefault();
+        e.stopPropagation();
+
+        // Leer el valor actual del cuadro de texto (no depender solo del estado de React).
+        const valorActual = e.currentTarget?.value ?? e.target?.value ?? searchTerm;
+        const term = normalizarTerminoEscaneo(valorActual);
+        if (!term) return;
+
+        cancelarBusquedaSugerencias();
+        setSearchResults([]);
+
+        try {
+            const response = await axios.get(`${API_BASE}/api/productos?search=${encodeURIComponent(term)}`);
+            const candidatos = Array.isArray(response.data) ? response.data : [];
+            if (candidatos.length === 0) {
+                showMessage('Producto no encontrado.', 'error');
+                setSearchTerm('');
+                setSearchResults([]);
+                enfocarBuscador();
+                return;
             }
+
+            const elegido = elegirProductoEscaneado(candidatos, term);
+            if (elegido) {
+                addToCart(elegido);
+                return;
+            }
+
+            setSearchTerm(term);
+            setSearchResults(candidatos);
+            showMessage('Hay varios productos con ese código. Selecciona el correcto en la lista.', 'error');
+            if (searchInputRef.current) {
+                searchInputRef.current.focus();
+                searchInputRef.current.select();
+            }
+        } catch (error) {
+            console.error('Error al buscar producto por código:', error);
+            showMessage('Error al buscar producto.', 'error');
         }
     };
 
     const addToCart = (product) => {
+        // Al agregar (o intentar agregar) se limpia el buscador y se descartan
+        // respuestas viejas de sugerencias para que no reaparezca una lista atrasada.
+        cancelarBusquedaSugerencias();
+        setSearchTerm('');
+        setSearchResults([]);
+
         const availableOptions = getAvailableTipoVentaOptions(product);
 
         const currentCart = cartRef.current;
@@ -102,6 +164,7 @@ const PuntoDeVenta = () => {
 
         if (remainingOptions.length === 0) {
             showMessage('Este producto ya fue agregado en todas sus presentaciones.', 'error');
+            enfocarBuscador();
             return;
         }
 
@@ -116,14 +179,9 @@ const PuntoDeVenta = () => {
 
         cartRef.current = updatedCart;
         setCart(updatedCart);
-        setSearchTerm('');
-        setSearchResults([]);
         showMessage(`Producto añadido al carrito en modo ${defaultTipoVenta}.`);
         setActiveCartItemIndex(updatedCart.length - 1);
-
-        if (searchInputRef.current) {
-            searchInputRef.current.focus();
-        }
+        enfocarBuscador();
     };
 
     const handleQuantityChange = useCallback((cartItemId, change) => {
