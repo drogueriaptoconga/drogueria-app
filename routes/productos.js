@@ -68,6 +68,16 @@ function shouldShowInLowStockList(producto) {
     return stockTotal <= stockMinimo;
 }
 
+// Regla de "Por Vencer": productos proximos a vencer segun la fecha y los dias de alerta
+// configurados en cada producto, SOLO si tienen stock disponible (mayor a 0).
+// Confirmado por Arnold el 2026-12-20: "Los que estan en cero o sin stock no los debe mostrar".
+const EXPIRING_SOON_SQL_CONDITION = `(
+    fecha_vencimiento IS NOT NULL
+    AND fecha_vencimiento >= CURRENT_DATE
+    AND fecha_vencimiento <= (CURRENT_DATE + (COALESCE(dias_alerta_vencimiento, 0) || ' days')::INTERVAL)
+    AND stock_total > 0
+)`;
+
 async function getNextProductId() {
     const result = await db.query('SELECT COALESCE(MAX(id), 0) + 1 AS next_id FROM productos');
     return parseInt(result.rows[0].next_id, 10);
@@ -114,7 +124,7 @@ router.get('/', async (req, res) => {
     }
 
     if (showWarning) {
-        conditions.push('fecha_vencimiento IS NOT NULL AND fecha_vencimiento >= CURRENT_DATE AND fecha_vencimiento <= (CURRENT_DATE + (COALESCE(dias_alerta_vencimiento, 0) || \' days\')::INTERVAL)');
+        conditions.push(EXPIRING_SOON_SQL_CONDITION);
     }
 
     if (showLowStock) {
@@ -170,7 +180,7 @@ router.get('/estadisticas', requireAdmin, async (req, res) => {
                 COUNT(*) as total,
                 SUM(CASE WHEN ${LOW_STOCK_SQL_CONDITION} THEN 1 ELSE 0 END) as stock_bajo,
                 SUM(CASE WHEN fecha_vencimiento < CURRENT_DATE THEN 1 ELSE 0 END) as vencidos,
-                SUM(CASE WHEN fecha_vencimiento IS NOT NULL AND fecha_vencimiento >= CURRENT_DATE AND fecha_vencimiento <= (CURRENT_DATE + (COALESCE(dias_alerta_vencimiento, 0) || ' days')::INTERVAL) THEN 1 ELSE 0 END) as por_vencer,
+                SUM(CASE WHEN ${EXPIRING_SOON_SQL_CONDITION} THEN 1 ELSE 0 END) as por_vencer,
                 SUM(CASE WHEN venta_exclusiva_sobre = true THEN 1 ELSE 0 END) as exclusivos_sobre,
                 SUM(CASE WHEN venta_exclusiva_caja = true THEN 1 ELSE 0 END) as exclusivos_caja
             FROM productos
@@ -612,3 +622,4 @@ router.get('/alertas/stock-bajo', requireAdmin, async (req, res) => {
 
 module.exports = router;
 module.exports.shouldShowInLowStockList = shouldShowInLowStockList;
+module.exports.EXPIRING_SOON_SQL_CONDITION = EXPIRING_SOON_SQL_CONDITION;

@@ -1308,3 +1308,20 @@ Un producto aparece en faltantes (boton Stock Bajo) si esta **gestionado** y est
 - **Automatización “Arnold WhatsApp - seguimiento cada 2 min”** (`aut_29680d528001MVbMVKyJuycgFh`): creada **pausada**; se reanuda cuando Arnold escriba; revisa cada 2 min y se pausa sola cuando Arnold lleva ~10 min sin escribir (o 5 revisiones sin mensajes nuevos), volviendo a la revisión cada 40 min. Expira 2026-12-27.
 - **`keep_awake.ps1` activo (PID 1396, 2026-12-20 9:48 p.m.):** evita que el PC se suspenda mientras la tarea siga activa. Al terminar todo: crear `keep_awake.stop` o cerrar ese proceso.
 - Sin cambios de código ni datos por este apunte.
+
+### 2026-12-21 - “Por Vencer”: regla definida con Arnold e implementada
+
+**Definición (WhatsApp, 12:00 p.m.):** tras explicar la regla actual y preguntar, Arnold confirmo: “Debe mostrar los productos que estes por vencer segun la fecha asiganada” y “Los que estan en cero o sin stock no los debe mostrar”. Regla final: mostrar solo productos con `fecha_vencimiento` entre hoy y hoy + `dias_alerta_vencimiento` (días de alerta por producto, como estaban) **y `stock_total > 0`**; ocultar los que estén en 0 o sin stock. El contador `por_vencer` usa la misma regla. “Vencidos” y `alertas/vencimientos` no se tocaron. Conversación completa en `docs/REGLA_POR_VENCER.md`.
+
+**Cambios:**
+- `routes/productos.js`: nueva constante `EXPIRING_SOON_SQL_CONDITION` (fecha dentro de ventana + `stock_total > 0`), usada en `GET /api/productos?warning=true` y en `SUM(... por_vencer)` de `GET /api/productos/estadisticas`. Exportada para pruebas.
+- `test/expiring-soon.test.js` (nuevo): prueba de la condición (fecha, días de alerta y `stock_total > 0`).
+- `docs/REGLA_POR_VENCER.md`, `AGENTS.md`, `OBSERVACIONES.md`, `FEEDBACK_CLIENTE.md`: regla final y conversación registradas.
+
+**Validacion:**
+- `node --check routes/productos.js` -> OK.
+- `node --test` (todos los archivos de `test/`) -> **52/52 OK**.
+- Consulta directa en `drogueria_millo` (dump 16-dic, fecha 2026-12-20) con la regla nueva: **21** productos (antes 86; los 65 en stock 0 quedan fuera). En Supabase sync 19 (3.106 productos) quedarian **50** de 95 (los 45 en 0 salen).
+- No requiere migracion ni cambio de frontend.
+
+**Pendiente:** que Arnold actualice (`ACTUALIZAR-DESDE-GIT.bat`, `INICIAR-APP.bat`, Ctrl+F5) y pruebe Por Vencer; confirmar contador y lista. Sigue pendiente el ticket de Traslados (pistolear hasta 3 veces) sin cambios de codigo.
