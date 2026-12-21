@@ -1,6 +1,7 @@
 import API_BASE from '../api';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import axios from 'axios';
+import useSearchRefocus from './useSearchRefocus';
 import './EntradasStock.css';
 
 const EntradasStock = () => {
@@ -44,6 +45,10 @@ const EntradasStock = () => {
 
     const searchRef = useRef(null);
     const searchRequestIdRef = useRef(0);
+
+    // Despues de botones, filtros o resultados el foco vuelve al buscador;
+    // los campos del formulario (cantidad, costos, fecha, etc.) conservan su foco.
+    useSearchRefocus(searchRef);
 
     // Buscar productos
     const handleSearch = async (e) => {

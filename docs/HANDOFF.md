@@ -1265,3 +1265,18 @@ Un producto aparece en faltantes (boton Stock Bajo) si esta **gestionado** y est
 **Riesgo / nota:** la seleccion automatica prefiere el unico producto con stock disponible cuando el codigo coincide con duplicados viejos en 0 (necesario para Samy y similares). Si varios candidatos tienen stock o ninguno, muestra la lista para escoger. No requiere cambios de base ni backend.
 
 **Pendiente de validacion en Millo:** Arnold debe actualizar (`ACTUALIZAR-DESDE-GIT.bat`), reiniciar con `INICIAR-APP.bat`, Ctrl+F5 y probar el escaneo en Punto de Venta. El chat de WhatsApp pide iniciar sesion con QR otra vez; queda pendiente avisarle cuando se pueda.
+
+### 2026-12-20 (mismo dia) - Foco automatico del buscador en los otros dos modulos
+
+**Aclaracion del usuario:** Arnold habia mencionado el foco en otros lados, no solo en Productos y Punto de Venta; "solo salia en uno". Se revisaron todos los buscadores de la app: existen exactamente cuatro inputs de busqueda de productos (`Productos`, `Punto de Venta`, `Entradas de Stock` y `Traslados`). Faltaba aplicar el hook en los dos ultimos.
+
+**Cambios:**
+- `fronted/src/pages/EntradasStock.js`: importa y usa `useSearchRefocus(searchRef)`; al hacer clic en botones, filtros, historial o resultados el foco vuelve al buscador; los campos del formulario (cantidad, costos, fechas) y textarea conservan su foco. (El alta de entradas no tiene formulario dentro de modal; el hook se mantiene activo todo el tiempo.)
+- `fronted/src/pages/Traslados.js`: agrega `searchRef` al input de busqueda y usa `useSearchRefocus(searchRef, !showAnularModal, '.modal-overlay')`; al abrir el modal de anulacion enfoca el textarea del motivo, y al cancelar/cerrar/confirmar vuelve al buscador; fechas y textarea conservan su foco.
+
+**Validacion:**
+- `npm test -- --watchAll=false EntradasStock` -> **4/4 OK**.
+- `npm test -- --watchAll=false PuntoDeVenta` -> **6/6 OK**; `posScannerUtils` **8/8 OK**; `useSearchRefocus` **6/6 OK**.
+- `npm run build` en `fronted` -> OK.
+
+**Commits:** este cambio se sube a `origin/main` junto con la actualizacion de esta documentacion (20-dic).

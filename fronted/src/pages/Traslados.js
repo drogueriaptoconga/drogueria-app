@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import axios from 'axios';
+import useSearchRefocus from './useSearchRefocus';
 import './Traslados.css';
 import { getCurrentUser, getAuthHeaders } from '../auth';
 
@@ -62,6 +63,24 @@ const Traslados = () => {
     const [showAnularModal, setShowAnularModal] = useState(false);
     const [trasladoAnular, setTrasladoAnular] = useState(null);
     const [motivoAnulacion, setMotivoAnulacion] = useState('');
+    const searchRef = useRef(null);
+
+    // Tras botones o resultados el foco vuelve al buscador; los campos de texto
+    // (cantidad, observacion, fechas) conservan su foco. Con el modal abierto no se mueve.
+    useSearchRefocus(searchRef, !showAnularModal, '.modal-overlay');
+
+    const enfocarBuscador = () => {
+        if (searchRef.current) searchRef.current.focus({ preventScroll: true });
+    };
+
+    useEffect(() => {
+        if (!showAnularModal) return undefined;
+        const timer = setTimeout(() => {
+            const textarea = document.querySelector('.modal-content textarea');
+            if (textarea) textarea.focus();
+        }, 0);
+        return () => clearTimeout(timer);
+    }, [showAnularModal]);
 
     const handleSearch = async (e) => {
         const query = e.target.value;
@@ -191,6 +210,7 @@ const Traslados = () => {
             setShowAnularModal(false);
             setTrasladoAnular(null);
             setMotivoAnulacion('');
+            enfocarBuscador();
             cargarEstadisticas();
             cargarHistorial();
         } catch (error) {
@@ -283,6 +303,7 @@ const Traslados = () => {
 
             <div className="search-container">
                 <input
+                    ref={searchRef}
                     type="text"
                     placeholder="🔍 Buscar producto por código o nombre..."
                     value={searchTerm}
@@ -516,7 +537,13 @@ const Traslados = () => {
             </div>
 
             {showAnularModal && trasladoAnular && (
-                <div className="modal-overlay" onClick={() => setShowAnularModal(false)}>
+                <div
+                    className="modal-overlay"
+                    onClick={() => {
+                        setShowAnularModal(false);
+                        enfocarBuscador();
+                    }}
+                >
                     <div className="modal-content" onClick={(e) => e.stopPropagation()}>
                         <h3>Anular Traslado</h3>
                         <p>
@@ -531,7 +558,13 @@ const Traslados = () => {
                             placeholder="Motivo de anulación..."
                         />
                         <div className="modal-buttons">
-                            <button className="btn-cancel" onClick={() => setShowAnularModal(false)}>
+                            <button
+                                className="btn-cancel"
+                                onClick={() => {
+                                    setShowAnularModal(false);
+                                    enfocarBuscador();
+                                }}
+                            >
                                 Cancelar
                             </button>
                             <button className="btn-confirm" onClick={handleAnular}>
