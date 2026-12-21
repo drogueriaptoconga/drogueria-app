@@ -1301,3 +1301,10 @@ Un producto aparece en faltantes (boton Stock Bajo) si esta **gestionado** y est
 **Acuerdo:** no modificar código ni datos de “Por Vencer” hasta que Arnold y el usuario definan claramente la regla. Todo el detalle (regla vigente, datos, conversación, preguntas y propuesta) está en `docs/REGLA_POR_VENCER.md`. Al definirla: documentar la regla final en `AGENTS.md` y aquí, implementar, probar, y pedir a Arnold que actualice con `ACTUALIZAR-DESDE-GIT.bat`, reinicie con `INICIAR-APP.bat`, Ctrl+F5 y haga pruebas.
 
 **Ticket de Traslados también pendiente:** Arnold reportó a las 3:18 p.m. “Módulo: traslados — hay que pistolear hasta tres veces para que escoja el producto; debería pistolear una sola vez”. Aún no se ha modificado `Traslados.js` para esto.
+
+### 2026-12-20 (noche) - Automatizaciones de revisión de WhatsApp de Arnold
+
+- **Automatización activa “Arnold WhatsApp - revision cada 40 min”** (`aut_29680f32d001F9adcr9JqWRDtv`): se ejecuta cada 40 min (tz `America/Bogota`; primera a las 22:29 hora local; expira 2026-12-27). Al ejecutarse revisa la pestaña compartida de WhatsApp (id `whatsapp`), mira si Arnold escribió después de las 8:39 p.m. del 20-dic; si no hay mensajes, no envía nada; si hay, atiende/documenta y activa el seguimiento de 2 min. No ejecuta cambios hasta definir la regla con Arnold y la confirmación del usuario (semiautomático).
+- **Automatización “Arnold WhatsApp - seguimiento cada 2 min”** (`aut_29680d528001MVbMVKyJuycgFh`): creada **pausada**; se reanuda cuando Arnold escriba; revisa cada 2 min y se pausa sola cuando Arnold lleva ~10 min sin escribir (o 5 revisiones sin mensajes nuevos), volviendo a la revisión cada 40 min. Expira 2026-12-27.
+- **`keep_awake.ps1` activo (PID 1396, 2026-12-20 9:48 p.m.):** evita que el PC se suspenda mientras la tarea siga activa. Al terminar todo: crear `keep_awake.stop` o cerrar ese proceso.
+- Sin cambios de código ni datos por este apunte.
