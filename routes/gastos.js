@@ -2,7 +2,7 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
-const { denyIfAsesor } = require('../middleware/roles');
+const { requireSellerOrAdmin } = require('../middleware/roles');
 
 const MEDIOS_VALIDOS = ['Efectivo', 'Nequi'];
 
@@ -31,7 +31,7 @@ async function obtenerSaldos(client = db) {
 }
 
 // Saldos por medio de pago (Efectivo / Nequi)
-router.get('/saldos', denyIfAsesor, async (req, res) => {
+router.get('/saldos', requireSellerOrAdmin, async (req, res) => {
     try {
         const saldos = await obtenerSaldos();
         res.json(saldos);
@@ -41,7 +41,7 @@ router.get('/saldos', denyIfAsesor, async (req, res) => {
     }
 });
 
-router.put('/saldos', denyIfAsesor, async (req, res) => {
+router.put('/saldos', requireSellerOrAdmin, async (req, res) => {
     const entradas = Array.isArray(req.body?.saldos) ? req.body.saldos : [];
     if (entradas.length === 0) {
         return res.status(400).json({ error: 'Debes enviar los saldos a actualizar.' });
@@ -80,7 +80,7 @@ router.put('/saldos', denyIfAsesor, async (req, res) => {
 });
 
 // Registrar un nuevo gasto
-router.post('/', denyIfAsesor, async (req, res) => {
+router.post('/', requireSellerOrAdmin, async (req, res) => {
     const { concepto, monto, medio_pago } = req.body;
     const medio = normalizarMedioPago(medio_pago);
     const montoValue = Number(monto);
@@ -108,7 +108,7 @@ router.post('/', denyIfAsesor, async (req, res) => {
 });
 
 // Obtener todos los gastos
-router.get('/', denyIfAsesor, async (req, res) => {
+router.get('/', requireSellerOrAdmin, async (req, res) => {
     const query = 'SELECT id, fecha_gasto, concepto, monto, medio_pago FROM gastos ORDER BY fecha_gasto DESC, id DESC';
     try {
         const result = await db.query(query);
@@ -120,7 +120,7 @@ router.get('/', denyIfAsesor, async (req, res) => {
 });
 
 // Actualizar un gasto
-router.put('/:id', denyIfAsesor, async (req, res) => {
+router.put('/:id', requireSellerOrAdmin, async (req, res) => {
     const { id } = req.params;
     const { concepto, monto, medio_pago } = req.body;
     const medio = normalizarMedioPago(medio_pago);
@@ -148,7 +148,7 @@ router.put('/:id', denyIfAsesor, async (req, res) => {
 });
 
 // Eliminar un gasto (si quedó mal, se borra y el saldo se recalcula)
-router.delete('/:id', denyIfAsesor, async (req, res) => {
+router.delete('/:id', requireSellerOrAdmin, async (req, res) => {
     const { id } = req.params;
     const query = 'DELETE FROM gastos WHERE id = $1 RETURNING id';
     try {

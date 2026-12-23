@@ -1365,3 +1365,5 @@ Un producto aparece en faltantes (boton Stock Bajo) si esta **gestionado** y est
 - **Riesgo:** cambio de esquema requiere aplicar migración en Millo/Supabase antes/después de actualizar; gastos históricos quedan como Efectivo por defecto.
 - **Pendiente:** Arnold confirma montos iniciales o los ajusta en pantalla; debe actualizar en Millo y probar. Aplicar migración en entorno de Millo cuando se despliegue.
 - **2:15 p.m.:** se avisó a Arnold por WhatsApp que la función de gastos (Efectivo/Nequi, saldos, borrar y devolver saldo, saldo inicial editable) ya quedó lista; se le dieron pasos de actualización (ACTUALIZAR-DESDE-GIT.bat, APLICAR-MIGRACIONES.bat, INICIAR-APP.bat, Ctrl+F5). Se creó `APLICAR-MIGRACIONES.bat` y se subió (`48e3bdc`). Commit funcional `6252b90`.
+- **2:18 p.m. (Arnold):** “El vendedor deberá tener acceso a ese módulo”.
+- **2:21 p.m.:** se habilitó Gastos para vendedor (backend `requireSellerOrAdmin`, ruta frontend sin `AdminRoute`, enlace visible en Navbar) y se le confirmó a Arnold por WhatsApp. Pendiente actualización en Millo.

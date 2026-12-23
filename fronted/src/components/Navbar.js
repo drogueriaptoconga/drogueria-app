@@ -125,11 +125,9 @@ const Navbar = ({ currentUser, onLogout }) => {
                 <li>
                     <Link to="/traslados">Traslados</Link>
                 </li>
-                {showFinancial && (
-                    <li>
-                        <Link to="/gastos">Gastos</Link>
-                    </li>
-                )}
+                <li>
+                    <Link to="/gastos">Gastos</Link>
+                </li>
                 {showFinancial && (
                     <li>
                         <Link to="/reportes">Reportes</Link>
