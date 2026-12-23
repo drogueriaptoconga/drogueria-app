@@ -1,6 +1,6 @@
 # Regla del módulo “Por Vencer” — definición final
 
-> **Estado: DEFINIDA E IMPLEMENTADA (2026-12-21).** Regla confirmada por Arnold por WhatsApp y autorizada por el usuario. Queda pendiente que Arnold actualice en Millo y pruebe.
+> **Estado: DEFINIDA, IMPLEMENTADA Y VALIDADA EN MILLO (2026-12-23).** Regla confirmada por Arnold por WhatsApp, autorizada por el usuario e implementada. Arnold confirmó el 2026-12-23 a las 8:30 a.m.: “El módulo por vencer ya está mostrando bien los productos”.
 
 ## Regla final
 
@@ -42,7 +42,13 @@ Antes del 2026-12-21 el filtro solo miraba la fecha (condiciones 1, 2 y 3) sin l
 
 **Interpretación confirmada:** se mantiene la regla por fecha y días de alerta por producto (“según la fecha asignada”) y se agrega el filtro de stock disponible (`stock_total > 0`); los que estén en 0 o sin stock no se muestran. El contador se alineó con la misma regla.
 
+## Validación en Millo (2026-12-23)
+
+- Arnold escribió a las 8:30 a.m.: **“El módulo por vencer ya está mostrando bien los productos”**. Por Vencer queda validado en Millo.
+- En el mismo mensaje dijo: “El detalle del cursor se arregló solo en el módulo de ventas” (se le preguntó en cuáles módulos falta que el cursor quede en el buscador).
+
 ## Pendiente
 
-- Que Arnold actualice en Millo (`ACTUALIZAR-DESDE-GIT.bat`, `INICIAR-APP.bat`, Ctrl+F5) y pruebe Por Vencer.
+- Aclarar con Arnold el alcance de lo del cursor (dice que solo en el módulo de ventas) y revisar los otros buscadores.
 - Ticket de Traslados (“hay que pistolear hasta tres veces para que escoja el producto; debería ser una sola vez”): aún sin cambio de código.
+- Nuevas solicitudes de Arnold (23-dic, 8:31-8:39 a.m., en revisión de gastos y reportes): opción de borrar en caso de error al ingresar el pago de una factura; mostrar cuánto hay en efectivo y cuánto en cuentas; que al hacer pagos se descuente. Se le pidió explicar con calma; no se ha implementado nada y queda pendiente la confirmación del usuario (semiautomático).

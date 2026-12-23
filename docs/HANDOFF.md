@@ -1325,3 +1325,10 @@ Un producto aparece en faltantes (boton Stock Bajo) si esta **gestionado** y est
 - No requiere migracion ni cambio de frontend.
 
 **Pendiente:** que Arnold actualice (`ACTUALIZAR-DESDE-GIT.bat`, `INICIAR-APP.bat`, Ctrl+F5) y pruebe Por Vencer; confirmar contador y lista. Sigue pendiente el ticket de Traslados (pistolear hasta 3 veces) sin cambios de codigo.
+
+### 2026-12-23 - Arnold confirma Por Vencer y deja nuevas solicitudes (sin cambios de codigo)
+
+- **8:30 a.m. (Arnold):** “El módulo por vencer ya está mostrando bien los productos” -> **Por Vencer validado en Millo** (commit `f4695ab`).
+- **8:30 a.m.:** “El detalle del cursor se arregló solo en el módulo de ventas” -> se le preguntó en cuáles módulos falta que el cursor quede en el buscador; pendiente revisar Productos / Entradas de Stock / Traslados (los 4 tienen `useSearchRefocus` desde `fcb6f3b` + `5c289ab`).
+- **8:31-8:39 a.m. (Arnold, revisando gastos y reportes):** “Seria bueno colocar la opción de borrar, en caso de un error al ingresar el pago de alguna factura”; “También colocar cuanto hay en efectivo y cuánto en cuentas”; “Al hacer pagos se descuente”. Se le respondió a las 9:04 a.m. pidiendo que explique con calma (¿borrar pago/gasto mal ingresado, saldos en efectivo y cuentas, descontar al pagar?). **No se ha modificado código; queda pendiente definición y confirmación del usuario (semiautomático).**
+- Se reanudó la automatización de seguimiento cada 2 min (`aut_29680d528001MVbMVKyJuycgFh`); la de 40 min sigue activa. `keep_awake.ps1` se reinició tras el reinicio del servidor (PID 26904). Sin cambios de código.
