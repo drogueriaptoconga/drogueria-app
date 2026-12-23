@@ -1349,4 +1349,6 @@ Un producto aparece en faltantes (boton Stock Bajo) si esta **gestionado** y est
 - **Riesgo:** cambio solo frontend en flujo de búsqueda/selección de Traslados; no toca backend ni datos.
 - **Pendiente:** Arnold debe actualizar en Millo (`ACTUALIZAR-DESDE-GIT.bat`, `INICIAR-APP.bat`, Ctrl+F5) y probar el escaneo en Traslados y el cursor en Entradas/Traslados.
 - **Cierre WhatsApp (23-dic 11:05 a.m.):** se respondió a Arnold explicando el ajuste de Traslados (1 pistoleada + foco al guardar/cancelar), pidiéndole actualizar en Millo y probar.
-- **11:21 a.m.:** por instrucción del usuario (no esperar/no mencionarlo), se le escribió a Arnold directamente pidiendo definición concreta de gastos: (1) elegir Efectivo o Nequi al registrar gasto, (2) ver saldo de Efectivo y Nequi, (3) borrar gasto/pago erróneo y devolver saldo, (4) saldo inicial de Efectivo y Nequi. Queda esperando respuesta de Arnold para implementar. No hay cambios de código de gastos.
+- **11:21 a.m.:** por instrucción del usuario (no esperar/no mencionarlo), se le escribió a Arnold directamente pidiendo definición concreta de gastos: (1) elegir Efectivo o Nequi al registrar gasto, (2) ver saldo de Efectivo y Nequi, (3) borrar gasto/pago erróneo y devolver saldo, (4) saldo inicial de Efectivo y Nequi.
+- **1:55 p.m. (Arnold):** “El saldo inicial se asigna”.
+- **2:01 p.m. (asistente):** se pidió confirmar montos iniciales (Efectivo/Nequi), si el gasto elige medio Efectivo/Nequi, y si borrar gasto erróneo devuelve saldo. Seguimiento 2 min reactivado. Sin cambios de código de gastos.
