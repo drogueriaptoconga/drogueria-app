@@ -100,3 +100,52 @@ table th {
 table tbody tr:nth-child(even) {
     background-color: #f7f7f7;
 }
+.saldos-section {
+    background-color: #f9f9f9;
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    margin-bottom: 20px;
+}
+.saldos-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+}
+.saldo-card {
+    border-radius: 10px;
+    padding: 16px;
+    color: #fff;
+}
+.saldo-card.efectivo { background: linear-gradient(135deg, #16a34a, #15803d); }
+.saldo-card.nequi { background: linear-gradient(135deg, #7c3aed, #5b21b6); }
+.saldo-medio { font-size: 0.95rem; opacity: 0.95; font-weight: 700; }
+.saldo-actual { font-size: 1.7rem; font-weight: 800; margin: 6px 0; }
+.saldo-detalle { font-size: 0.85rem; opacity: 0.95; }
+.saldos-form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    margin-bottom: 10px;
+}
+.saldo-input-group span { display:block; font-weight: 600; margin-bottom: 5px; }
+.saldo-input-group input { width:100%; padding:8px; border-radius:4px; border:1px solid #ccc; }
+.btn-guardar-saldos {
+    padding: 10px 16px; background:#0f766e; color:#fff; border:none; border-radius:4px; cursor:pointer; font-weight:600;
+}
+.btn-guardar-saldos:hover { background:#115e59; }
+.btn-guardar-saldos:disabled { opacity:0.7; cursor:default; }
+
+.medio-pago-options { display:flex; gap:10px; flex-wrap:wrap; }
+.medio-option {
+    display:flex; align-items:center; gap:8px; padding:10px 14px; border:1px solid #ccc; border-radius:8px; background:#fff; cursor:pointer; font-weight:600;
+}
+.medio-option.selected { border-color:#2563eb; background:#eff6ff; color:#1d4ed8; }
+.medio-option input { width:auto; margin:0; }
+
+.acciones-gasto { display:flex; gap:8px; flex-wrap:wrap; }
+.delete-button {
+    padding: 8px 12px; background-color: #dc2626; border:none; border-radius:6px; color:#fff; cursor:pointer;
+}
+.delete-button:hover { background-color:#b91c1c; }

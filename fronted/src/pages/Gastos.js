@@ -1,35 +1,63 @@
-import API_BASE from '../api';
+﻿import API_BASE from '../api';
 // src/pages/Gastos.js
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import './Gastos.css';
 import { getCurrentUser, getAuthHeaders } from '../auth';
 
+const MEDIOS = ['Efectivo', 'Nequi'];
+
+const formatMoney = (value) => {
+    const n = Number(value || 0);
+    return n.toLocaleString('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
+};
+
 const Gastos = () => {
     const [concepto, setConcepto] = useState('');
     const [monto, setMonto] = useState('');
+    const [medioPago, setMedioPago] = useState('Efectivo');
     const [gastos, setGastos] = useState([]);
+    const [saldos, setSaldos] = useState([]);
     const [editingGasto, setEditingGasto] = useState(null);
+    const [editSaldos, setEditSaldos] = useState({ Efectivo: '', Nequi: '' });
+    const [guardandoSaldos, setGuardandoSaldos] = useState(false);
 
     const currentUser = getCurrentUser();
+    const role = (currentUser.role || '').toLowerCase();
 
     const fetchGastos = useCallback(async () => {
         try {
             const response = await axios.get(`${API_BASE}/api/gastos`, { headers: getAuthHeaders() });
-            setGastos(response.data);
+            setGastos(Array.isArray(response.data) ? response.data : []);
         } catch (error) {
             console.error('Error al obtener los gastos:', error);
         }
     }, []);
 
-    const role = (currentUser.role || '').toLowerCase();
+    const fetchSaldos = useCallback(async () => {
+        try {
+            const response = await axios.get(`${API_BASE}/api/gastos/saldos`, { headers: getAuthHeaders() });
+            const lista = Array.isArray(response.data) ? response.data : [];
+            setSaldos(lista);
+            setEditSaldos((prev) => {
+                const next = { ...prev };
+                for (const s of lista) {
+                    if (MEDIOS.includes(s.medio)) next[s.medio] = String(s.saldo_inicial ?? 0);
+                }
+                return next;
+            });
+        } catch (error) {
+            console.error('Error al obtener saldos:', error);
+        }
+    }, []);
 
     useEffect(() => {
         if (role === 'asesor') return;
         fetchGastos();
-    }, [role, fetchGastos]);
+        fetchSaldos();
+    }, [role, fetchGastos, fetchSaldos]);
 
-    if ((currentUser.role || '').toLowerCase() === 'asesor') {
+    if (role === 'asesor') {
         return (
             <div className="gastos-container">
                 <h2>403 - No autorizado</h2>
@@ -41,13 +69,15 @@ const Gastos = () => {
     const startEditGasto = (gasto) => {
         setEditingGasto(gasto);
         setConcepto(gasto.concepto);
-        setMonto(gasto.monto.toString());
+        setMonto(String(gasto.monto));
+        setMedioPago(MEDIOS.includes(gasto.medio_pago) ? gasto.medio_pago : 'Efectivo');
     };
 
     const cancelEdit = () => {
         setEditingGasto(null);
         setConcepto('');
         setMonto('');
+        setMedioPago('Efectivo');
     };
 
     const handleSubmit = async (e) => {
@@ -59,33 +89,112 @@ const Gastos = () => {
         }
 
         const montoValue = parseFloat(monto);
-        if (isNaN(montoValue) || montoValue <= 0) {
+        if (Number.isNaN(montoValue) || montoValue <= 0) {
             alert('El monto debe ser un número mayor a cero.');
+            return;
+        }
+        if (!MEDIOS.includes(medioPago)) {
+            alert('Selecciona si el gasto salió de Efectivo o Nequi.');
             return;
         }
 
         try {
-            const newGasto = { concepto: concepto.trim(), monto: montoValue };
+            const payload = { concepto: concepto.trim(), monto: montoValue, medio_pago: medioPago };
             if (editingGasto) {
-                await axios.put(`${API_BASE}/api/gastos/${editingGasto.id}`, newGasto, { headers: getAuthHeaders() });
-                alert('Gasto actualizado con éxito!');
+                await axios.put(`${API_BASE}/api/gastos/${editingGasto.id}`, payload, { headers: getAuthHeaders() });
+                alert('Gasto actualizado con éxito.');
             } else {
-                await axios.post(`${API_BASE}/api/gastos`, newGasto, { headers: getAuthHeaders() });
-                alert('Gasto registrado con éxito!');
+                await axios.post(`${API_BASE}/api/gastos`, payload, { headers: getAuthHeaders() });
+                alert('Gasto registrado. El saldo se descontó.');
             }
-            setConcepto('');
-            setMonto('');
-            setEditingGasto(null);
-            fetchGastos(); // Vuelve a cargar la lista de gastos
+            cancelEdit();
+            fetchGastos();
+            fetchSaldos();
         } catch (error) {
             console.error('Error al guardar el gasto:', error);
-            alert('Error al guardar el gasto. Por favor, intente de nuevo.');
+            alert(error?.response?.data?.error || 'Error al guardar el gasto. Por favor, intente de nuevo.');
+        }
+    };
+
+    const handleDelete = async (gasto) => {
+        const ok = window.confirm(`¿Borrar el gasto "${gasto.concepto}" por ${formatMoney(gasto.monto)} (${gasto.medio_pago || 'Efectivo'})? El saldo se devolverá.`);
+        if (!ok) return;
+        try {
+            await axios.delete(`${API_BASE}/api/gastos/${gasto.id}`, { headers: getAuthHeaders() });
+            if (editingGasto?.id === gasto.id) cancelEdit();
+            fetchGastos();
+            fetchSaldos();
+        } catch (error) {
+            console.error('Error al borrar el gasto:', error);
+            alert(error?.response?.data?.error || 'No se pudo borrar el gasto.');
+        }
+    };
+
+    const handleGuardarSaldos = async (e) => {
+        e.preventDefault();
+        const payload = {
+            saldos: MEDIOS.map((medio) => ({
+                medio,
+                saldo_inicial: Number(editSaldos[medio] || 0),
+            })),
+        };
+        for (const s of payload.saldos) {
+            if (!Number.isFinite(s.saldo_inicial) || s.saldo_inicial < 0) {
+                alert(`El saldo inicial de ${s.medio} no es válido.`);
+                return;
+            }
+        }
+        setGuardandoSaldos(true);
+        try {
+            await axios.put(`${API_BASE}/api/gastos/saldos`, payload, { headers: getAuthHeaders() });
+            alert('Saldos guardados.');
+            fetchSaldos();
+        } catch (error) {
+            console.error('Error al guardar saldos:', error);
+            alert(error?.response?.data?.error || 'No se pudieron guardar los saldos.');
+        } finally {
+            setGuardandoSaldos(false);
         }
     };
 
     return (
         <div className="gastos-container">
             <h1>Gestión de Gastos</h1>
+
+            <div className="saldos-section">
+                <h2>Saldos (Efectivo / Nequi)</h2>
+                <div className="saldos-grid">
+                    {MEDIOS.map((medio) => {
+                        const s = saldos.find((x) => x.medio === medio) || { saldo_inicial: 0, total_gastos: 0, saldo_actual: 0 };
+                        return (
+                            <div key={medio} className={`saldo-card ${medio === 'Nequi' ? 'nequi' : 'efectivo'}`}>
+                                <div className="saldo-medio">{medio}</div>
+                                <div className="saldo-actual">{formatMoney(s.saldo_actual)}</div>
+                                <div className="saldo-detalle">Inicial: {formatMoney(s.saldo_inicial)} · Gastos: {formatMoney(s.total_gastos)}</div>
+                            </div>
+                        );
+                    })}
+                </div>
+                <form className="saldos-form" onSubmit={handleGuardarSaldos}>
+                    <div className="saldos-form-grid">
+                        {MEDIOS.map((medio) => (
+                            <label key={medio} className="saldo-input-group">
+                                <span>Saldo inicial {medio}</span>
+                                <input
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    value={editSaldos[medio]}
+                                    onChange={(e) => setEditSaldos((prev) => ({ ...prev, [medio]: e.target.value }))}
+                                />
+                            </label>
+                        ))}
+                    </div>
+                    <button type="submit" className="btn-guardar-saldos" disabled={guardandoSaldos}>
+                        {guardandoSaldos ? 'Guardando...' : 'Guardar saldos iniciales'}
+                    </button>
+                </form>
+            </div>
 
             <div className="form-section">
                 <h2>{editingGasto ? 'Editar Gasto' : 'Registrar Nuevo Gasto'}</h2>
@@ -104,10 +213,28 @@ const Gastos = () => {
                         <input
                             type="number"
                             step="0.01"
+                            min="0"
                             value={monto}
                             onChange={(e) => setMonto(e.target.value)}
                             required
                         />
+                    </div>
+                    <div className="form-group">
+                        <label>¿De dónde salió?</label>
+                        <div className="medio-pago-options">
+                            {MEDIOS.map((m) => (
+                                <label key={m} className={`medio-option ${medioPago === m ? 'selected' : ''}`}>
+                                    <input
+                                        type="radio"
+                                        name="medio_pago"
+                                        value={m}
+                                        checked={medioPago === m}
+                                        onChange={() => setMedioPago(m)}
+                                    />
+                                    {m}
+                                </label>
+                            ))}
+                        </div>
                     </div>
                     <div className="form-buttons">
                         <button type="submit">{editingGasto ? 'Actualizar Gasto' : 'Registrar Gasto'}</button>
@@ -117,7 +244,7 @@ const Gastos = () => {
                     </div>
                 </form>
             </div>
-            
+
             <hr />
 
             <div className="list-section">
@@ -127,21 +254,29 @@ const Gastos = () => {
                         <tr>
                             <th>Concepto</th>
                             <th>Monto</th>
+                            <th>Medio</th>
                             <th>Fecha</th>
                             <th>Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
-                        {gastos.map(gasto => (
+                        {gastos.map((gasto) => (
                             <tr key={gasto.id}>
                                 <td>{gasto.concepto}</td>
-                                <td>${parseFloat(gasto.monto)}</td>
-                                <td>{new Date(gasto.fecha_gasto).toLocaleDateString()}</td>
-                                <td>
+                                <td>{formatMoney(gasto.monto)}</td>
+                                <td>{gasto.medio_pago || 'Efectivo'}</td>
+                                <td>{new Date(gasto.fecha_gasto).toLocaleDateString('es-CO')}</td>
+                                <td className="acciones-gasto">
                                     <button className="edit-button" onClick={() => startEditGasto(gasto)}>Editar</button>
+                                    <button className="delete-button" onClick={() => handleDelete(gasto)}>Borrar</button>
                                 </td>
                             </tr>
                         ))}
+                        {gastos.length === 0 && (
+                            <tr>
+                                <td colSpan={5} style={{ textAlign: 'center', color: '#666' }}>No hay gastos registrados.</td>
+                            </tr>
+                        )}
                     </tbody>
                 </table>
             </div>

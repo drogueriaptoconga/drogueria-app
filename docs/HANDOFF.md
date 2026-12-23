@@ -1351,4 +1351,16 @@ Un producto aparece en faltantes (boton Stock Bajo) si esta **gestionado** y est
 - **Cierre WhatsApp (23-dic 11:05 a.m.):** se respondió a Arnold explicando el ajuste de Traslados (1 pistoleada + foco al guardar/cancelar), pidiéndole actualizar en Millo y probar.
 - **11:21 a.m.:** por instrucción del usuario (no esperar/no mencionarlo), se le escribió a Arnold directamente pidiendo definición concreta de gastos: (1) elegir Efectivo o Nequi al registrar gasto, (2) ver saldo de Efectivo y Nequi, (3) borrar gasto/pago erróneo y devolver saldo, (4) saldo inicial de Efectivo y Nequi.
 - **1:55 p.m. (Arnold):** “El saldo inicial se asigna”.
-- **2:01 p.m. (asistente):** se pidió confirmar montos iniciales (Efectivo/Nequi), si el gasto elige medio Efectivo/Nequi, y si borrar gasto erróneo devuelve saldo. Seguimiento 2 min reactivado. Sin cambios de código de gastos.
+- **2:01 p.m. (asistente):** se pidió confirmar montos iniciales (Efectivo/Nequi), si el gasto elige medio Efectivo/Nequi, y si borrar gasto erróneo devuelve saldo.
+- **2:05 p.m. (Arnold):** “Hay que elegir si sale de efectivo o nequi”.
+- **2:06 p.m. (asistente):** confirmó que al registrar gasto se elegirá Efectivo/Nequi, se verán saldos y se podrá borrar gasto erróneo devolviendo saldo; preguntó montos iniciales o si prefiere empezar en 0 y ajustarlos en pantalla.
+
+### 2026-12-23 - Gastos con Efectivo/Nequi (implementado, pendiente prueba Arnold)
+
+- **Pedido Arnold (8:31-8:39 / 2:05 p.m.):** manejar efectivo y Nequi; descontar gasto del medio usado; ver cuánto hay en efectivo y en cuentas; poder borrar pago/gasto erróneo; saldo inicial asignable.
+- **Migración:** `migrations/20261223_gastos_medio_pago_saldos.sql` agrega `gastos.medio_pago` (Efectivo/Nequi, default Efectivo para históricos) y tabla `saldos_medios_pago` (saldo inicial por medio). Aplicada localmente en `drogueria_app` y `drogueria_millo`.
+- **Backend:** `routes/gastos.js` valida medio; `POST/PUT/DELETE` recalculan y devuelven saldos; `GET /api/gastos/saldos` y `PUT /api/gastos/saldos` para ver/ajustar saldo inicial.
+- **Frontend:** `fronted/src/pages/Gastos.js` + `Gastos.css` muestran tarjetas de saldo Efectivo/Nequi, permiten guardar saldo inicial, elegir medio al registrar gasto y borrar gasto (devuelve saldo por recálculo).
+- **Pruebas:** `node --check routes/gastos.js`; smoke SQL local (insert+rollback) OK; `fronted npm run build` (CI=false) OK. Node tests previos 52/52.
+- **Riesgo:** cambio de esquema requiere aplicar migración en Millo/Supabase antes/después de actualizar; gastos históricos quedan como Efectivo por defecto.
+- **Pendiente:** Arnold confirma montos iniciales o los ajusta en pantalla; debe actualizar en Millo y probar. Aplicar migración en entorno de Millo cuando se despliegue.
