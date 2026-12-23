@@ -94,4 +94,6 @@ Arnold escribió a las 9:48 a.m.:
   - 8:30 a.m.: **“El módulo por vencer ya está mostrando bien los productos”** -> Por Vencer validado en Millo.
   - 8:30 a.m.: “El detalle del cursor se arregló solo en el módulo de ventas” -> se le preguntó en cuáles módulos falta el foco en el buscador.
   - 8:31-8:39 a.m.: nuevas ideas tras revisar gastos y reportes: opción de borrar si hay error al ingresar el pago de una factura; mostrar cuánto hay en efectivo y cuánto en cuentas; que al hacer pagos se descuente. Se le pidió explicar con calma; no se ha implementado nada; pendiente definición y confirmación del usuario (semiautomático).
-  - Se le respondió a las 9:04 a.m. de forma concisa; seguimiento cada 2 min reanudado.
+  - **9:08 a.m. (Arnold):** “Cursor en módulo de entradas, salidas. Manejo dinero en nequi y efectivo, necesito que los gastos del día se vallan descontando del efectivo o nequi según desde donde se allá realizado el pago. Y tener opción de borrar un pago erróneo.”
+  - **9:09 a.m. (asistente):** se confirmó el entendido de gastos (efectivo y Nequi, descontar del medio usado, borrar pago erróneo; “lo reviso”) y se preguntó en Entradas de Stock y Traslados después de qué acción no vuelve el cursor al buscador (al elegir producto, al guardar o al entrar).
+  - **Pendiente:** respuesta de Arnold sobre el cursor en entradas/salidas; **ningún cambio de código para gastos/Nequi/cuentas hasta definición y confirmación del usuario (semiautomático)**. Se le respondió a las 9:04 a.m. de forma concisa; seguimiento cada 2 min reanudado.
