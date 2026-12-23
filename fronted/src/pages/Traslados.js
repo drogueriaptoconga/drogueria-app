@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import axios from 'axios';
 import useSearchRefocus from './useSearchRefocus';
+import { elegirProductoEscaneado, normalizarTerminoEscaneo } from './posScannerUtils';
 import './Traslados.css';
 import { getCurrentUser, getAuthHeaders } from '../auth';
 
@@ -64,6 +65,9 @@ const Traslados = () => {
     const [trasladoAnular, setTrasladoAnular] = useState(null);
     const [motivoAnulacion, setMotivoAnulacion] = useState('');
     const searchRef = useRef(null);
+    const cantidadRef = useRef(null);
+    const searchRequestIdRef = useRef(0);
+    const searchDebounceRef = useRef(null);
 
     // Tras botones o resultados el foco vuelve al buscador; los campos de texto
     // (cantidad, observacion, fechas) conservan su foco. Con el modal abierto no se mueve.
@@ -72,6 +76,21 @@ const Traslados = () => {
     const enfocarBuscador = () => {
         if (searchRef.current) searchRef.current.focus({ preventScroll: true });
     };
+
+    const cancelarBusquedaSugerencias = () => {
+        if (searchDebounceRef.current) {
+            clearTimeout(searchDebounceRef.current);
+            searchDebounceRef.current = null;
+        }
+        searchRequestIdRef.current += 1;
+    };
+
+    useEffect(() => () => {
+        if (searchDebounceRef.current) {
+            clearTimeout(searchDebounceRef.current);
+            searchDebounceRef.current = null;
+        }
+    }, []);
 
     useEffect(() => {
         if (!showAnularModal) return undefined;
@@ -82,30 +101,92 @@ const Traslados = () => {
         return () => clearTimeout(timer);
     }, [showAnularModal]);
 
-    const handleSearch = async (e) => {
-        const query = e.target.value;
+    const handleSearch = (e) => {
+        const query = e.target.value ?? '';
         setSearchTerm(query);
+        if (searchDebounceRef.current) {
+            clearTimeout(searchDebounceRef.current);
+            searchDebounceRef.current = null;
+        }
 
-        if (query.length > 2) {
+        const term = normalizarTerminoEscaneo(query);
+        const requestId = ++searchRequestIdRef.current;
+        if (term.length <= 2) {
+            setSearchResults([]);
+            return;
+        }
+
+        // Pequeno retraso para no lanzar una busqueda por cada tecla de la pistola.
+        searchDebounceRef.current = setTimeout(async () => {
+            searchDebounceRef.current = null;
             try {
                 // /api/productos ya está habilitado para vendedores y oculta los costos.
                 const response = await axios.get(
-                    `${API_BASE}/api/productos?search=${encodeURIComponent(query)}`
+                    `${API_BASE}/api/productos?search=${encodeURIComponent(term)}`
                 );
-                setSearchResults(response.data.slice(0, 10));
+                if (requestId === searchRequestIdRef.current) {
+                    const candidatos = Array.isArray(response.data) ? response.data : [];
+                    setSearchResults(candidatos.slice(0, 10));
+                }
             } catch (error) {
+                if (requestId !== searchRequestIdRef.current) return;
                 console.error('Error al buscar productos:', error);
                 setMensaje({ tipo: 'error', texto: 'Error al buscar productos' });
             }
-        } else {
-            setSearchResults([]);
-        }
+        }, 180);
     };
 
     const handleSelectProduct = (product) => {
+        cancelarBusquedaSugerencias();
         setSelectedProduct(product);
         setSearchTerm(`${product.codigo_producto} - ${product.nombre}`);
         setSearchResults([]);
+        setTimeout(() => {
+            if (cantidadRef.current) cantidadRef.current.focus({ preventScroll: true });
+        }, 0);
+    };
+
+    const handleSearchKeyDown = async (e) => {
+        if (e.key !== 'Enter') return;
+        // El lector termina cada codigo con Enter; evita que se dispare el submit.
+        e.preventDefault();
+        e.stopPropagation();
+
+        const valorActual = e.currentTarget?.value ?? e.target?.value ?? searchTerm;
+        const term = normalizarTerminoEscaneo(valorActual);
+        if (!term) return;
+
+        cancelarBusquedaSugerencias();
+        setSearchResults([]);
+
+        try {
+            const response = await axios.get(`${API_BASE}/api/productos?search=${encodeURIComponent(term)}`);
+            const candidatos = Array.isArray(response.data) ? response.data : [];
+            if (candidatos.length === 0) {
+                setMensaje({ tipo: 'error', texto: 'Producto no encontrado.' });
+                setSearchTerm('');
+                setSearchResults([]);
+                enfocarBuscador();
+                return;
+            }
+
+            const elegido = elegirProductoEscaneado(candidatos, term);
+            if (elegido) {
+                handleSelectProduct(elegido);
+                return;
+            }
+
+            setSearchTerm(term);
+            setSearchResults(candidatos.slice(0, 10));
+            setMensaje({ tipo: 'error', texto: 'Hay varios productos con ese código. Selecciona el correcto en la lista.' });
+            if (searchRef.current) {
+                searchRef.current.focus();
+                searchRef.current.select();
+            }
+        } catch (error) {
+            console.error('Error al buscar producto por código:', error);
+            setMensaje({ tipo: 'error', texto: 'Error al buscar producto.' });
+        }
     };
 
     const handleInputChange = (e) => {
@@ -147,6 +228,7 @@ const Traslados = () => {
             setFormData({ cantidad: '', observacion: '' });
             setSelectedProduct(null);
             setSearchTerm('');
+            enfocarBuscador();
             cargarEstadisticas();
             cargarHistorial();
         } catch (error) {
@@ -308,6 +390,7 @@ const Traslados = () => {
                     placeholder="🔍 Buscar producto por código o nombre..."
                     value={searchTerm}
                     onChange={handleSearch}
+                    onKeyDown={handleSearchKeyDown}
                     className="search-input"
                 />
                 {searchResults.length > 0 && (
@@ -362,6 +445,7 @@ const Traslados = () => {
                             <div className="form-group">
                                 <label>Cantidad a trasladar *</label>
                                 <input
+                                    ref={cantidadRef}
                                     type="number"
                                     name="cantidad"
                                     value={formData.cantidad}
@@ -412,6 +496,7 @@ const Traslados = () => {
                                     setSelectedProduct(null);
                                     setSearchTerm('');
                                     setFormData({ cantidad: '', observacion: '' });
+                                    enfocarBuscador();
                                 }}
                                 disabled={isLoading}
                             >

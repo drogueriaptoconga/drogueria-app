@@ -1338,4 +1338,13 @@ Un producto aparece en faltantes (boton Stock Bajo) si esta **gestionado** y est
 - **9:06 a.m.:** se le envió saludo breve como asistente de Estiben para el montaje (“¿Cómo vas? ¿En qué te puedo ayudar?”).
 - **9:08 a.m. (Arnold):** “Cursor en módulo de entradas, salidas. Manejo dinero en nequi y efectivo, necesito que los gastos del día se vallan descontando del efectivo o nequi según desde donde se allá realizado el pago. Y tener opción de borrar un pago erróneo.”
 - **9:09 a.m. (asistente):** “Gracias, Arnold. Entendido: en gastos quieres manejar efectivo y Nequi, que cada gasto se descuente del medio con que se pagó y poder borrar un pago erróneo. Lo reviso. Para lo del cursor: en Entradas de Stock y Traslados, ¿después de qué acción no vuelve al buscador? ¿Al elegir el producto, al guardar, o al entrar al módulo?”
-- **Pendiente:** respuesta de Arnold sobre el cursor en Entradas de Stock / Traslados; validar el funcionamiento actual de `useSearchRefocus` en ambos módulos. La solicitud de gastos con efectivo/Nequi y borrado de pagos erróneos es una funcionalidad nueva: requiere definición (medios de pago, saldos iniciales, cómo se registran los gastos, consecuencias en reportes) y confirmación del usuario antes de tocar código. **No se modificó código.**
+- **Pendiente de Arnold:** respuesta sobre el cursor en Entradas de Stock / Traslados (en qué momento no vuelve al buscador). No respondió hasta 11:01 a.m.; se le envió cierre honesto.
+- **Gastos (efectivo/Nequi, descontar por medio de pago, borrar pago erróneo):** funcionalidad nueva. **No se modificó código** porque requiere definición y confirmación del usuario (semiautomático): ¿saldos iniciales de efectivo/Nequi?, ¿cómo se registra un gasto (medio, fecha, concepto)?, ¿afecta reportes/caja?, ¿borrar pago erróneo significa anular gasto/entrada o eliminarlo?, permisos. Queda pendiente de decisión de Estiben.
+
+### 2026-12-23 - Fix escaneo en Traslados (ticket pendiente)
+
+- **Problema:** Arnold reportó que en Traslados “hay que pistolear hasta tres veces para que escoja el producto; debería ser una sola vez”.
+- **Cambio:** `fronted/src/pages/Traslados.js` usa `elegirProductoEscaneado`/`normalizarTerminoEscaneo` (mismo patrón de Punto de Venta): debounce 180 ms, descarte de respuestas viejas por request ID, Enter toma valor actual del input y autoselecciona candidato único/exacto/con stock; limpia buscador/lista; al seleccionar enfoca cantidad; al guardar/cancelar vuelve al buscador.
+- **Pruebas:** `node --test test/stock-low-stock.test.js test/expiring-soon.test.js` (15/15 OK), `fronted` tests `PuntoDeVenta.test.js`, `useSearchRefocus.test.js`, `posScannerUtils.test.js` (20/20 OK).
+- **Riesgo:** cambio solo frontend en flujo de búsqueda/selección de Traslados; no toca backend ni datos.
+- **Pendiente:** Arnold debe actualizar en Millo (`ACTUALIZAR-DESDE-GIT.bat`, `INICIAR-APP.bat`, Ctrl+F5) y probar el escaneo en Traslados y el cursor en Entradas/Traslados.
