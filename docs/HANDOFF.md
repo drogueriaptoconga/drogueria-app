@@ -1364,3 +1364,4 @@ Un producto aparece en faltantes (boton Stock Bajo) si esta **gestionado** y est
 - **Pruebas:** `node --check routes/gastos.js`; smoke SQL local (insert+rollback) OK; `fronted npm run build` (CI=false) OK. Node tests previos 52/52.
 - **Riesgo:** cambio de esquema requiere aplicar migración en Millo/Supabase antes/después de actualizar; gastos históricos quedan como Efectivo por defecto.
 - **Pendiente:** Arnold confirma montos iniciales o los ajusta en pantalla; debe actualizar en Millo y probar. Aplicar migración en entorno de Millo cuando se despliegue.
+- **2:15 p.m.:** se avisó a Arnold por WhatsApp que la función de gastos (Efectivo/Nequi, saldos, borrar y devolver saldo, saldo inicial editable) ya quedó lista; se le dieron pasos de actualización (ACTUALIZAR-DESDE-GIT.bat, APLICAR-MIGRACIONES.bat, INICIAR-APP.bat, Ctrl+F5). Se creó `APLICAR-MIGRACIONES.bat` y se subió (`48e3bdc`). Commit funcional `6252b90`.
