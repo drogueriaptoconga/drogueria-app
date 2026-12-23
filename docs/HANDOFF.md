@@ -1348,3 +1348,4 @@ Un producto aparece en faltantes (boton Stock Bajo) si esta **gestionado** y est
 - **Pruebas:** `node --test test/stock-low-stock.test.js test/expiring-soon.test.js` (15/15 OK), `fronted` tests `PuntoDeVenta.test.js`, `useSearchRefocus.test.js`, `posScannerUtils.test.js` (20/20 OK).
 - **Riesgo:** cambio solo frontend en flujo de búsqueda/selección de Traslados; no toca backend ni datos.
 - **Pendiente:** Arnold debe actualizar en Millo (`ACTUALIZAR-DESDE-GIT.bat`, `INICIAR-APP.bat`, Ctrl+F5) y probar el escaneo en Traslados y el cursor en Entradas/Traslados.
+- **Cierre WhatsApp (23-dic 11:05 a.m.):** se respondió a Arnold explicando el ajuste de Traslados (1 pistoleada + foco al guardar/cancelar), pidiéndole actualizar en Millo y probar; se le informó con honestidad que gastos/Nequi/borrar pago erróneo queda pendiente de confirmación de Estiben. No hay cambios de código de gastos.
