@@ -8,6 +8,7 @@ const {
     buildMigrationBatContent,
     ensureDesktopMigrationBat,
     getDesktopCandidates,
+    parsePorcelainStatus,
 } = require('../scripts/auto-deploy');
 
 function createTempDir() {
@@ -73,6 +74,22 @@ test('ensureDesktopMigrationBat no hace nada si no hay bat de actualizar en el e
 
     assert.deepEqual(updated, []);
     assert.equal(fs.existsSync(path.join(desktop, 'APLICAR-MIGRACIONES.bat')), false);
+});
+
+test('parsePorcelainStatus separa lockfiles generados por npm de otros cambios', () => {
+    assert.deepEqual(parsePorcelainStatus(''), { lockFiles: [], otherFiles: [] });
+    assert.deepEqual(parsePorcelainStatus(' M package-lock.json'), {
+        lockFiles: ['package-lock.json'],
+        otherFiles: [],
+    });
+    assert.deepEqual(parsePorcelainStatus(' M package-lock.json\n M routes/gastos.js'), {
+        lockFiles: ['package-lock.json'],
+        otherFiles: ['routes/gastos.js'],
+    });
+    assert.deepEqual(parsePorcelainStatus('M  fronted/package-lock.json'), {
+        lockFiles: ['fronted/package-lock.json'],
+        otherFiles: [],
+    });
 });
 
 test('ensureDesktopMigrationBat no reescribe el archivo si ya esta igual', () => {

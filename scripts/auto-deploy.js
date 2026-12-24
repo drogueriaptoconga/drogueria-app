@@ -13,6 +13,23 @@ const BRANCH = 'main';
 const REMOTE = 'origin';
 const FORCE_RESTART = process.argv.includes('--force-restart');
 const MIGRATE_SCRIPT = path.join(PROJECT_ROOT, 'scripts', 'migrate.js');
+const GENERATED_LOCKFILES = ['package-lock.json', 'fronted/package-lock.json'];
+
+function parsePorcelainStatus(status) {
+    const entries = String(status || '')
+        .split(/\r?\n/)
+        .filter((line) => line.length > 0);
+
+    const files = entries.map((line) => ({
+        raw: line,
+        path: line.slice(3).trim().replace(/^"|"$/g, ''),
+    }));
+
+    return {
+        lockFiles: files.filter((file) => GENERATED_LOCKFILES.includes(file.path)).map((file) => file.path),
+        otherFiles: files.filter((file) => !GENERATED_LOCKFILES.includes(file.path)).map((file) => file.path),
+    };
+}
 
 function log(message) {
     const line = `[${new Date().toISOString()}] ${message}`;
@@ -329,9 +346,18 @@ async function main() {
 
         const status = runSync('git', ['status', '--porcelain', '--untracked-files=no']);
         if (status) {
-            log('Hay cambios locales sin commitear. Auto-deploy cancelado.');
-            log(status);
-            return;
+            const dirty = parsePorcelainStatus(status);
+            if (dirty.otherFiles.length > 0) {
+                log('Hay cambios locales sin commitear. Auto-deploy cancelado.');
+                log(status);
+                return;
+            }
+
+            log('Solo hay cambios locales en lockfiles generados por npm; se restauran para continuar.');
+            for (const file of dirty.lockFiles) {
+                runSync('git', ['checkout', 'HEAD', '--', file]);
+                log(`Restaurado ${file}.`);
+            }
         }
 
         const branch = runSync('git', ['rev-parse', '--abbrev-ref', 'HEAD']);
@@ -460,4 +486,5 @@ module.exports = {
     buildMigrationBatContent,
     ensureDesktopMigrationBat,
     getDesktopCandidates,
+    parsePorcelainStatus,
 };

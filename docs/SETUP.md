@@ -191,6 +191,7 @@ La actualización se hace **solo cuando tú quieras**, con el acceso del escrito
 **`Actualizar Drogueria App`** (o `scripts\actualizar-app.bat`):
 
 - Pide confirmación antes de empezar.
+- Si el único cambio local es en `package-lock.json` o `fronted/package-lock.json` (lockfiles que puede modificar `npm install`), los restaura desde `HEAD` y continúa; cualquier otro cambio local sin commitear cancela la actualización.
 - Revisa `origin/main` y solo avanza con `--ff-only`.
 - Siempre (haya o no cambios) revisa y aplica las migraciones locales pendientes con
   `scripts/migrate.js local`. Si en el escritorio hay un bat de actualizar, crea o actualiza

@@ -74,7 +74,10 @@ En la máquina de producción, doble clic en **`Actualizar Drogueria App`** del 
 (o ejecuta `scripts\actualizar-app.bat`). Revisa `origin/main`, aplica los cambios, revisa y
 aplica las migraciones locales pendientes (aunque no haya commits nuevos) y reinicia el backend
 solo si hace falta. Si en el escritorio hay un `.bat` de actualizar, el script crea o actualiza
-`APLICAR-MIGRACIONES.bat` al lado para aplicar migraciones manualmente.
+`APLICAR-MIGRACIONES.bat` al lado para aplicar migraciones manualmente. Si el único cambio local
+es en `package-lock.json` o `fronted/package-lock.json` (generados por `npm install`), el script
+los restaura automáticamente y continúa; cualquier otro cambio local sin commitear cancela la
+actualización.
 
 También `npm install` en la raíz ejecuta `scripts/postinstall.js`, que aplica las migraciones
 locales pendientes cuando `.env` está configurado y la base responde; si no puede, avisa y deja
