@@ -4,7 +4,7 @@ const db = require('../db');
 
 async function applyMigration() {
     const migrationPath = path.join(__dirname, '..', 'migrations', '20261108_users_security.sql');
-    const sql = fs.readFileSync(migrationPath, 'utf8');
+    const sql = fs.readFileSync(migrationPath, 'utf8').replace(/^\uFEFF/, '');
     const client = await db.pool.connect();
     try {
         await client.query('BEGIN');

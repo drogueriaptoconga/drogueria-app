@@ -1,4 +1,4 @@
-﻿-- 20261223_gastos_medio_pago_saldos.sql
+-- 20261223_gastos_medio_pago_saldos.sql
 -- Agrega medio de pago a gastos y tabla de saldos iniciales por medio.
 
 ALTER TABLE gastos

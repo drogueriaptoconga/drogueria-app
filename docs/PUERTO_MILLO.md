@@ -90,7 +90,7 @@ En el equipo de Puerto Millo:
 - Conga conserva su tarea **`Drogueria - Respaldo Supabase`** y sigue escribiendo en `public`.
 - El botón **“Sincronizar ahora”** funciona en ambas PCs (solo admin) con `SUPABASE_SYNC_ENABLED=true`.
 - Logs: `logs/supabase-sync.log` en cada PC. `sync_control` registra `OK`/`ERROR` en el esquema correspondiente.
-- El botón **“Actualizar Drogueria App”** también sirve en Millo: conserva el `.env` y, si llegan migraciones nuevas, las aplica en la BD local y en `puerto_millo`.
+- El botón **“Actualizar Drogueria App”** también sirve en Millo: conserva el `.env`, revisa y aplica en cada actualización las migraciones locales pendientes (aunque no haya commits nuevos), crea/actualiza `APLICAR-MIGRACIONES.bat` en el escritorio junto al acceso de actualizar y, si llegan migraciones nuevas, también las aplica en `puerto_millo`.
 
 ## Crear el esquema de nuevo
 

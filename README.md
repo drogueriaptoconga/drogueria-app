@@ -71,8 +71,14 @@ npm start
 ## Actualizar producción
 
 En la máquina de producción, doble clic en **`Actualizar Drogueria App`** del escritorio
-(o ejecuta `scripts\actualizar-app.bat`). Revisa `origin/main`, aplica los cambios y reinicia
-el backend solo si hace falta. No lo ejecutes en medio de una venta.
+(o ejecuta `scripts\actualizar-app.bat`). Revisa `origin/main`, aplica los cambios, revisa y
+aplica las migraciones locales pendientes (aunque no haya commits nuevos) y reinicia el backend
+solo si hace falta. Si en el escritorio hay un `.bat` de actualizar, el script crea o actualiza
+`APLICAR-MIGRACIONES.bat` al lado para aplicar migraciones manualmente.
+
+También `npm install` en la raíz ejecuta `scripts/postinstall.js`, que aplica las migraciones
+locales pendientes cuando `.env` está configurado y la base responde; si no puede, avisa y deja
+continuar la instalación. No ejecutes la actualización en medio de una venta.
 
 ## Base de datos y Supabase
 

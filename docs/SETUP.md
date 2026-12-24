@@ -192,8 +192,16 @@ La actualización se hace **solo cuando tú quieras**, con el acceso del escrito
 
 - Pide confirmación antes de empezar.
 - Revisa `origin/main` y solo avanza con `--ff-only`.
-- Si hay cambios: valida sintaxis de los JS, instala dependencias si cambiaron, aplica
-  migraciones (`local` y `supabase`), compila el frontend y corre los tests puros.
+- Siempre (haya o no cambios) revisa y aplica las migraciones locales pendientes con
+  `scripts/migrate.js local`. Si en el escritorio hay un bat de actualizar, crea o actualiza
+  `APLICAR-MIGRACIONES.bat` al lado para ejecutar migraciones manualmente.
+- Si hay cambios: valida sintaxis de los JS, instala dependencias si cambiaron, compila el
+  frontend y corre los tests puros. Si en el diff llegan archivos en `migrations/`, también
+  aplica migraciones en Supabase.
+- `npm install` en la raíz ejecuta `scripts/postinstall.js`, que aplica migraciones locales
+  pendientes cuando `.env`/base están disponibles. Así, el `ACTUALIZAR-DESDE-GIT.bat` antiguo
+  (que hace `git pull` + `npm install`) también aplica migraciones; el paquete de bootstrap
+  actualizado además las ejecuta explícitamente al final.
 - Hace un **preflight del backend en el puerto 3002**. Si responde, recién ahí reinicia
   el backend en el 3001.
 - Si algo falla antes del reinicio, el backend anterior sigue corriendo.

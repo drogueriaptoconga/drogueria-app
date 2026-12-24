@@ -10,6 +10,10 @@ const {
 
 const MIGRATIONS_DIR = path.join(__dirname, '..', 'migrations');
 
+function stripBom(sql) {
+    return String(sql).replace(/^\uFEFF/, '');
+}
+
 function getMigrationSchema(target) {
     const isSupabase = target === 'supabase';
     const value = isSupabase
@@ -61,7 +65,7 @@ async function main() {
                 continue;
             }
 
-            const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, file), 'utf8');
+            const sql = stripBom(fs.readFileSync(path.join(MIGRATIONS_DIR, file), 'utf8'));
 
             await client.query('BEGIN');
             try {
@@ -85,7 +89,11 @@ async function main() {
     }
 }
 
-main().catch((error) => {
-    console.error('ERROR DE MIGRACION:', error.message);
-    process.exitCode = 1;
-});
+if (require.main === module) {
+    main().catch((error) => {
+        console.error('ERROR DE MIGRACION:', error.message);
+        process.exitCode = 1;
+    });
+}
+
+module.exports = { stripBom };

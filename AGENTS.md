@@ -229,6 +229,9 @@ No se usa `fecha_vencimiento` aquí (hay esquemas antiguos sin esa columna).
 
 - Viven en `migrations/`.
 - `scripts/apply-users-migration.js` aplica la migración de usuarios dentro de una transacción.
+- Guarda las migraciones en UTF-8 **sin BOM**; `scripts/migrate.js` igualmente elimina un BOM inicial antes de ejecutar el SQL (`stripBom`).
+- `npm install` en la raíz ejecuta `scripts/postinstall.js`, que aplica migraciones locales pendientes cuando hay `.env`/base configurada; si la base no responde, avisa y deja continuar la instalación. `APLICAR-MIGRACIONES.bat` sigue disponible para aplicarlas manualmente.
+- `scripts/auto-deploy.js` revisa y aplica migraciones locales pendientes en cada ejecución (haya o no cambios) y crea/actualiza `APLICAR-MIGRACIONES.bat` junto al bat de actualizar del escritorio.
 - **No modifiques el esquema desde el código.** Si necesitas un cambio, agrega un archivo SQL nuevo en `migrations/` y documenta cómo aplicarlo.
 
 ### Conexión

@@ -12,6 +12,7 @@ const PREFLIGHT_PORT = 3002;
 const BRANCH = 'main';
 const REMOTE = 'origin';
 const FORCE_RESTART = process.argv.includes('--force-restart');
+const MIGRATE_SCRIPT = path.join(PROJECT_ROOT, 'scripts', 'migrate.js');
 
 function log(message) {
     const line = `[${new Date().toISOString()}] ${message}`;
@@ -230,6 +231,96 @@ async function restartBackend() {
     throw new Error(`El backend no respondio en el puerto ${PORT}. Revisa logs/backend.log.`);
 }
 
+function getDesktopCandidates(homeDir = os.homedir()) {
+    return [
+        path.join(homeDir, 'OneDrive', 'Desktop'),
+        path.join(homeDir, 'Desktop'),
+    ];
+}
+
+function buildMigrationBatContent(appRoot = PROJECT_ROOT) {
+    return [
+        '@echo off',
+        'setlocal',
+        'chcp 65001 >nul',
+        'title Aplicar Migraciones Drogueria',
+        `set "APP=${appRoot}"`,
+        'if not exist "%APP%\\scripts\\migrate.js" (',
+        '  echo No se encontro la aplicacion en: %APP%',
+        '  pause',
+        '  exit /b 1',
+        ')',
+        'cd /d "%APP%"',
+        'echo ============================================',
+        'echo  APLICAR MIGRACIONES PENDIENTES',
+        'echo ============================================',
+        'echo.',
+        'node scripts\\migrate.js local',
+        'if errorlevel 1 (',
+        '  echo.',
+        '  echo [ERROR] No se pudieron aplicar las migraciones.',
+        '  pause',
+        '  exit /b 1',
+        ')',
+        'echo.',
+        'echo Migraciones aplicadas correctamente.',
+        'pause',
+        'endlocal',
+        '',
+    ].join('\r\n');
+}
+
+function ensureDesktopMigrationBat(options = {}) {
+    const desktopDirs = options.desktopDirs || getDesktopCandidates();
+    const appRoot = options.appRoot || PROJECT_ROOT;
+    const updated = [];
+
+    for (const desktopDir of desktopDirs) {
+        if (!fs.existsSync(desktopDir)) continue;
+
+        let entries;
+        try {
+            entries = fs.readdirSync(desktopDir);
+        } catch (_) {
+            continue;
+        }
+
+        const hasUpdateShortcut = entries.some((name) =>
+            /actualizar.*drogueria.*\.(bat|lnk)$/i.test(name) ||
+            /^actualizar-desde-git\.(bat|lnk)$/i.test(name)
+        );
+        if (!hasUpdateShortcut) continue;
+
+        const target = path.join(desktopDir, 'APLICAR-MIGRACIONES.bat');
+        const content = buildMigrationBatContent(appRoot);
+        let current = null;
+        try {
+            current = fs.readFileSync(target, 'utf8');
+        } catch (_) {
+            // No existe todavia.
+        }
+
+        if (current !== content) {
+            fs.writeFileSync(target, content, 'utf8');
+            updated.push(target);
+        }
+    }
+
+    return updated;
+}
+
+async function applyLocalMigrations() {
+    log('Revisando migraciones locales pendientes...');
+    const result = await run(process.execPath, [MIGRATE_SCRIPT, 'local']);
+    const output = `${result.stdout || ''}${result.stderr || ''}`.trim();
+    if (output) {
+        for (const line of output.split(/\r?\n/)) {
+            if (line.trim()) log(`  ${line.trim()}`);
+        }
+    }
+    return output;
+}
+
 async function main() {
     if (!acquireLock()) return;
 
@@ -254,8 +345,18 @@ async function main() {
         const localHead = runSync('git', ['rev-parse', 'HEAD']);
         const remoteHead = runSync('git', ['rev-parse', `${REMOTE}/${BRANCH}`]);
 
+        try {
+            const desktopBats = ensureDesktopMigrationBat();
+            for (const file of desktopBats) {
+                log(`Acceso de migraciones actualizado en el escritorio: ${file}`);
+            }
+        } catch (error) {
+            log(`No se pudo crear el acceso de migraciones en el escritorio: ${error.message}`);
+        }
+
         if (localHead === remoteHead) {
             log('Sin cambios en el repositorio.');
+            await applyLocalMigrations();
             if (FORCE_RESTART) {
                 log('Reinicio forzado solicitado.');
                 await restartBackend();
@@ -301,11 +402,11 @@ async function main() {
             });
         }
 
+        await applyLocalMigrations();
+
         if (changedFiles.some((file) => file.startsWith('migrations/'))) {
-            log('Aplicando migraciones locales...');
-            await run(process.execPath, [path.join(PROJECT_ROOT, 'scripts', 'migrate.js'), 'local']);
             log('Aplicando migraciones en Supabase...');
-            await run(process.execPath, [path.join(PROJECT_ROOT, 'scripts', 'migrate.js'), 'supabase']);
+            await run(process.execPath, [MIGRATE_SCRIPT, 'supabase']);
         }
 
         if (frontendChanged) {
@@ -350,4 +451,13 @@ async function main() {
     }
 }
 
-main();
+if (require.main === module) {
+    main();
+}
+
+module.exports = {
+    applyLocalMigrations,
+    buildMigrationBatContent,
+    ensureDesktopMigrationBat,
+    getDesktopCandidates,
+};

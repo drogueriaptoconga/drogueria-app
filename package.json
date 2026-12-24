@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
+    "postinstall": "node scripts/postinstall.js",
     "test": "node --test \"test/**/*.js\"",
     "db:supabase:schema": "node scripts/bootstrap-supabase.js",
     "db:supabase:sync": "node scripts/sync-to-supabase.js",
