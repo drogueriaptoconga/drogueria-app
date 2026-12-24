@@ -101,3 +101,6 @@ Arnold escribió a las 9:48 a.m.:
   - **11:21 a.m. (asistente):** se le preguntaron 4 puntos para definir gastos/Nequi.
   - **1:55 p.m. (Arnold):** “El saldo inicial se asigna”.
   - **2:01 p.m. (asistente):** se confirmó que saldo inicial se pone a mano y se preguntó: montos iniciales de Efectivo y Nequi, si al registrar gasto elige Efectivo/Nequi, y si al borrar gasto erróneo se devuelve el saldo. Pendiente respuesta para implementar.
+
+- **23-dic 10:13 p.m. (Arnold):** "La casilla de saldo efectivo y saldo nequi requiere una clave de ingreso para que solo yo pueda asignar el valor y editarlo".
+- **2026-12-24 (asistente / implementación):** se protegió la edición de saldos iniciales: solo el administrador (Arnold) ve y puede guardar los campos, escribiendo su clave de administrador (la misma con la que entra a la app); el vendedor solo consulta saldos y registra/edita/borra gastos. Commit `127a16b`. Pendiente que Arnold actualice en Millo y pruebe.

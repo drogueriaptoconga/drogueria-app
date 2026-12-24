@@ -1367,3 +1367,11 @@ Un producto aparece en faltantes (boton Stock Bajo) si esta **gestionado** y est
 - **2:15 p.m.:** se avisó a Arnold por WhatsApp que la función de gastos (Efectivo/Nequi, saldos, borrar y devolver saldo, saldo inicial editable) ya quedó lista; se le dieron pasos de actualización (ACTUALIZAR-DESDE-GIT.bat, APLICAR-MIGRACIONES.bat, INICIAR-APP.bat, Ctrl+F5). Se creó `APLICAR-MIGRACIONES.bat` y se subió (`48e3bdc`). Commit funcional `6252b90`.
 - **2:18 p.m. (Arnold):** “El vendedor deberá tener acceso a ese módulo”.
 - **2:21 p.m.:** se habilitó Gastos para vendedor (backend `requireSellerOrAdmin`, ruta frontend sin `AdminRoute`, enlace visible en Navbar) y se le confirmó a Arnold por WhatsApp. Pendiente actualización en Millo.
+### 2026-12-24 - Saldos iniciales de Gastos protegidos con rol admin + clave (pedido Arnold)
+
+- **Pedido Arnold (23-dic 10:13 p.m.):** "La casilla de saldo efectivo y saldo nequi requiere una clave de ingreso para que solo yo pueda asignar el valor y editarlo".
+- **Backend (`routes/gastos.js`):** `PUT /api/gastos/saldos` ahora exige `requireAdmin` y verifica la `clave` enviada contra la contraseña del administrador autenticado (`verifyPassword`); agrega límite de 10 intentos/minuto. El vendedor recibe 403 al intentar guardar saldos; puede seguir consultando saldos y creando/editando/borrando gastos.
+- **Frontend (`Gastos.js`, `Gastos.css`):** solo el admin ve los campos editables y el campo "Clave de administrador" (obligatorio para guardar); el vendedor ve los saldos y un aviso de que solo el administrador puede asignar/editar los saldos iniciales.
+- **Pruebas:** `node --check routes/gastos.js` OK; `npm test` 52/52 OK; `fronted npm run build` OK. Sin migración nueva.
+- **Commit:** `127a16b` en `origin/main`.
+- **Pendiente:** Arnold debe actualizar en Millo (`ACTUALIZAR-DESDE-GIT.bat` → `INICIAR-APP.bat` → Ctrl+F5) y probar con su clave; confirmar montos iniciales. No se tocaron datos reales.
