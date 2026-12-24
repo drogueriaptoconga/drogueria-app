@@ -20,10 +20,12 @@ const Gastos = () => {
     const [saldos, setSaldos] = useState([]);
     const [editingGasto, setEditingGasto] = useState(null);
     const [editSaldos, setEditSaldos] = useState({ Efectivo: '', Nequi: '' });
+    const [claveAdmin, setClaveAdmin] = useState('');
     const [guardandoSaldos, setGuardandoSaldos] = useState(false);
 
     const currentUser = getCurrentUser();
     const role = (currentUser.role || '').toLowerCase();
+    const esAdmin = role === 'admin';
 
     const fetchGastos = useCallback(async () => {
         try {
@@ -132,7 +134,16 @@ const Gastos = () => {
 
     const handleGuardarSaldos = async (e) => {
         e.preventDefault();
+        if (!esAdmin) {
+            alert('Solo el administrador puede cambiar los saldos iniciales.');
+            return;
+        }
+        if (!claveAdmin.trim()) {
+            alert('Escribe tu clave de administrador para guardar los saldos iniciales.');
+            return;
+        }
         const payload = {
+            clave: claveAdmin,
             saldos: MEDIOS.map((medio) => ({
                 medio,
                 saldo_inicial: Number(editSaldos[medio] || 0),
@@ -147,10 +158,12 @@ const Gastos = () => {
         setGuardandoSaldos(true);
         try {
             await axios.put(`${API_BASE}/api/gastos/saldos`, payload, { headers: getAuthHeaders() });
+            setClaveAdmin('');
             alert('Saldos guardados.');
             fetchSaldos();
         } catch (error) {
             console.error('Error al guardar saldos:', error);
+            if (error?.response?.status === 403) setClaveAdmin('');
             alert(error?.response?.data?.error || 'No se pudieron guardar los saldos.');
         } finally {
             setGuardandoSaldos(false);
@@ -175,25 +188,42 @@ const Gastos = () => {
                         );
                     })}
                 </div>
-                <form className="saldos-form" onSubmit={handleGuardarSaldos}>
-                    <div className="saldos-form-grid">
-                        {MEDIOS.map((medio) => (
-                            <label key={medio} className="saldo-input-group">
-                                <span>Saldo inicial {medio}</span>
-                                <input
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    value={editSaldos[medio]}
-                                    onChange={(e) => setEditSaldos((prev) => ({ ...prev, [medio]: e.target.value }))}
-                                />
-                            </label>
-                        ))}
-                    </div>
-                    <button type="submit" className="btn-guardar-saldos" disabled={guardandoSaldos}>
-                        {guardandoSaldos ? 'Guardando...' : 'Guardar saldos iniciales'}
-                    </button>
-                </form>
+                {esAdmin ? (
+                    <form className="saldos-form" onSubmit={handleGuardarSaldos}>
+                        <div className="saldos-form-grid">
+                            {MEDIOS.map((medio) => (
+                                <label key={medio} className="saldo-input-group">
+                                    <span>Saldo inicial {medio}</span>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        step="0.01"
+                                        value={editSaldos[medio]}
+                                        onChange={(e) => setEditSaldos((prev) => ({ ...prev, [medio]: e.target.value }))}
+                                    />
+                                </label>
+                            ))}
+                        </div>
+                        <label className="saldo-input-group saldos-clave-group">
+                            <span>Clave de administrador</span>
+                            <input
+                                type="password"
+                                value={claveAdmin}
+                                onChange={(e) => setClaveAdmin(e.target.value)}
+                                placeholder="Escribe tu clave para guardar los saldos"
+                                autoComplete="current-password"
+                                required
+                            />
+                        </label>
+                        <button type="submit" className="btn-guardar-saldos" disabled={guardandoSaldos}>
+                            {guardandoSaldos ? 'Guardando...' : 'Guardar saldos iniciales'}
+                        </button>
+                    </form>
+                ) : (
+                    <p className="saldos-solo-admin">
+                        Solo el administrador puede asignar o editar los saldos iniciales. Tú puedes consultar los saldos y registrar gastos.
+                    </p>
+                )}
             </div>
 
             <div className="form-section">

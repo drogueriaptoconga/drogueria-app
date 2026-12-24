@@ -131,6 +131,8 @@ table tbody tr:nth-child(even) {
 }
 .saldo-input-group span { display:block; font-weight: 600; margin-bottom: 5px; }
 .saldo-input-group input { width:100%; padding:8px; border-radius:4px; border:1px solid #ccc; }
+.saldos-clave-group { max-width: 340px; margin-bottom: 10px; }
+.saldos-solo-admin { margin: 0; color: #475569; font-size: 0.95rem; }
 .btn-guardar-saldos {
     padding: 10px 16px; background:#0f766e; color:#fff; border:none; border-radius:4px; cursor:pointer; font-weight:600;
 }

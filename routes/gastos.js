@@ -1,10 +1,31 @@
 ﻿// routes/gastos.js
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 const router = express.Router();
 const db = require('../db');
-const { requireSellerOrAdmin } = require('../middleware/roles');
+const { requireAdmin, requireSellerOrAdmin } = require('../middleware/roles');
+const { verifyPassword } = require('../utils/passwords');
 
 const MEDIOS_VALIDOS = ['Efectivo', 'Nequi'];
+
+const saldosClaveLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 10,
+    message: { error: 'Demasiados intentos de clave. Espera un minuto e intenta de nuevo.' },
+    standardHeaders: true,
+    legacyHeaders: false
+});
+
+async function verificarClaveAdmin(req) {
+    const clave = req.body?.clave;
+    if (typeof clave !== 'string' || !clave) return false;
+    const result = await db.query(
+        'SELECT contrasena_hash FROM usuarios WHERE id = $1 AND activo = TRUE',
+        [req.user.id]
+    );
+    const user = result.rows[0];
+    return Boolean(user && verifyPassword(clave, user.contrasena_hash));
+}
 
 function normalizarMedioPago(valor) {
     const medio = String(valor || '').trim();
@@ -41,10 +62,19 @@ router.get('/saldos', requireSellerOrAdmin, async (req, res) => {
     }
 });
 
-router.put('/saldos', requireSellerOrAdmin, async (req, res) => {
+router.put('/saldos', requireAdmin, saldosClaveLimiter, async (req, res) => {
     const entradas = Array.isArray(req.body?.saldos) ? req.body.saldos : [];
     if (entradas.length === 0) {
         return res.status(400).json({ error: 'Debes enviar los saldos a actualizar.' });
+    }
+
+    try {
+        if (!(await verificarClaveAdmin(req))) {
+            return res.status(403).json({ error: 'Clave incorrecta. Solo el administrador puede cambiar los saldos iniciales.' });
+        }
+    } catch (error) {
+        console.error('Error al verificar la clave de administrador:', error);
+        return res.status(500).json({ error: 'No se pudo verificar la clave.' });
     }
 
     const client = await db.pool.connect();
