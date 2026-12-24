@@ -126,6 +126,37 @@ describe('Gastos - bloqueo de saldos iniciales', () => {
     expect(axios.put).not.toHaveBeenCalled();
   });
 
+  it('registra un gasto mixto enviando el desglose de Efectivo y Nequi', async () => {
+    configurarUsuario('vendedor');
+    mockSaldos();
+    axios.post = jest.fn().mockResolvedValue({ data: { message: 'ok' } });
+
+    render(<Gastos />);
+    await waitFor(() => expect(axios.get).toHaveBeenCalled());
+
+    fireEvent.change(screen.getByLabelText('Concepto'), { target: { value: 'Arreglo' } });
+    fireEvent.click(screen.getByLabelText('Mixto (Efectivo + Nequi)'));
+    fireEvent.change(screen.getByLabelText('Parte en Efectivo'), { target: { value: '40000' } });
+    fireEvent.change(screen.getByLabelText('Parte en Nequi'), { target: { value: '60000' } });
+
+    expect(screen.getByText(/Total del gasto:/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar Gasto' }));
+
+    await waitFor(() => {
+      expect(axios.post).toHaveBeenCalledWith(
+        expect.stringContaining('/api/gastos'),
+        {
+          concepto: 'Arreglo',
+          medio_pago: 'Mixto',
+          monto: 100000,
+          monto_efectivo: 40000,
+          monto_nequi: 60000,
+        },
+        expect.any(Object)
+      );
+    });
+  });
+
   it('el vendedor no ve controles para editar saldos iniciales', async () => {
     configurarUsuario('vendedor');
     mockSaldos();

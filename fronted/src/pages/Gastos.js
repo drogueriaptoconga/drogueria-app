@@ -6,6 +6,7 @@ import './Gastos.css';
 import { getCurrentUser, getAuthHeaders } from '../auth';
 
 const MEDIOS = ['Efectivo', 'Nequi'];
+const MEDIOS_GASTO = ['Efectivo', 'Nequi', 'Mixto'];
 
 const formatMoney = (value) => {
     const n = Number(value || 0);
@@ -15,6 +16,8 @@ const formatMoney = (value) => {
 const Gastos = () => {
     const [concepto, setConcepto] = useState('');
     const [monto, setMonto] = useState('');
+    const [montoEfectivo, setMontoEfectivo] = useState('');
+    const [montoNequi, setMontoNequi] = useState('');
     const [medioPago, setMedioPago] = useState('Efectivo');
     const [gastos, setGastos] = useState([]);
     const [saldos, setSaldos] = useState([]);
@@ -73,13 +76,23 @@ const Gastos = () => {
         setEditingGasto(gasto);
         setConcepto(gasto.concepto);
         setMonto(String(gasto.monto));
-        setMedioPago(MEDIOS.includes(gasto.medio_pago) ? gasto.medio_pago : 'Efectivo');
+        const tipo = MEDIOS_GASTO.includes(gasto.medio_pago) ? gasto.medio_pago : 'Efectivo';
+        setMedioPago(tipo);
+        if (tipo === 'Mixto') {
+            setMontoEfectivo(String(gasto.monto_efectivo ?? ''));
+            setMontoNequi(String(gasto.monto_nequi ?? ''));
+        } else {
+            setMontoEfectivo('');
+            setMontoNequi('');
+        }
     };
 
     const cancelEdit = () => {
         setEditingGasto(null);
         setConcepto('');
         setMonto('');
+        setMontoEfectivo('');
+        setMontoNequi('');
         setMedioPago('Efectivo');
     };
 
@@ -90,19 +103,36 @@ const Gastos = () => {
             alert('El concepto es obligatorio.');
             return;
         }
-
-        const montoValue = parseFloat(monto);
-        if (Number.isNaN(montoValue) || montoValue <= 0) {
-            alert('El monto debe ser un número mayor a cero.');
+        if (!MEDIOS_GASTO.includes(medioPago)) {
+            alert('Selecciona si el gasto salió de Efectivo, Nequi o Mixto.');
             return;
         }
-        if (!MEDIOS.includes(medioPago)) {
-            alert('Selecciona si el gasto salió de Efectivo o Nequi.');
-            return;
+
+        let payload;
+        if (medioPago === 'Mixto') {
+            const efectivoValue = parseFloat(montoEfectivo);
+            const nequiValue = parseFloat(montoNequi);
+            if (Number.isNaN(efectivoValue) || efectivoValue <= 0 || Number.isNaN(nequiValue) || nequiValue <= 0) {
+                alert('En un gasto mixto, escribe un monto mayor a cero en Efectivo y en Nequi.');
+                return;
+            }
+            payload = {
+                concepto: concepto.trim(),
+                medio_pago: 'Mixto',
+                monto: Math.round((efectivoValue + nequiValue) * 100) / 100,
+                monto_efectivo: Math.round(efectivoValue * 100) / 100,
+                monto_nequi: Math.round(nequiValue * 100) / 100,
+            };
+        } else {
+            const montoValue = parseFloat(monto);
+            if (Number.isNaN(montoValue) || montoValue <= 0) {
+                alert('El monto debe ser un número mayor a cero.');
+                return;
+            }
+            payload = { concepto: concepto.trim(), monto: montoValue, medio_pago: medioPago };
         }
 
         try {
-            const payload = { concepto: concepto.trim(), monto: montoValue, medio_pago: medioPago };
             if (editingGasto) {
                 await axios.put(`${API_BASE}/api/gastos/${editingGasto.id}`, payload, { headers: getAuthHeaders() });
                 alert('Gasto actualizado con éxito.');
@@ -295,26 +325,16 @@ const Gastos = () => {
                         <label>Concepto:</label>
                         <input
                             type="text"
+                            aria-label="Concepto"
                             value={concepto}
                             onChange={(e) => setConcepto(e.target.value)}
                             required
                         />
                     </div>
                     <div className="form-group">
-                        <label>Monto:</label>
-                        <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            value={monto}
-                            onChange={(e) => setMonto(e.target.value)}
-                            required
-                        />
-                    </div>
-                    <div className="form-group">
                         <label>¿De dónde salió?</label>
                         <div className="medio-pago-options">
-                            {MEDIOS.map((m) => (
+                            {MEDIOS_GASTO.map((m) => (
                                 <label key={m} className={`medio-option ${medioPago === m ? 'selected' : ''}`}>
                                     <input
                                         type="radio"
@@ -323,11 +343,55 @@ const Gastos = () => {
                                         checked={medioPago === m}
                                         onChange={() => setMedioPago(m)}
                                     />
-                                    {m}
+                                    {m === 'Mixto' ? 'Mixto (Efectivo + Nequi)' : m}
                                 </label>
                             ))}
                         </div>
                     </div>
+                    {medioPago === 'Mixto' ? (
+                        <>
+                            <div className="form-group">
+                                <label>Parte en Efectivo:</label>
+                                <input
+                                    type="number"
+                                    aria-label="Parte en Efectivo"
+                                    step="0.01"
+                                    min="0"
+                                    value={montoEfectivo}
+                                    onChange={(e) => setMontoEfectivo(e.target.value)}
+                                    required
+                                />
+                            </div>
+                            <div className="form-group">
+                                <label>Parte en Nequi (transferencia):</label>
+                                <input
+                                    type="number"
+                                    aria-label="Parte en Nequi"
+                                    step="0.01"
+                                    min="0"
+                                    value={montoNequi}
+                                    onChange={(e) => setMontoNequi(e.target.value)}
+                                    required
+                                />
+                            </div>
+                            <p className="gasto-mixto-total">
+                                Total del gasto: {formatMoney((parseFloat(montoEfectivo) || 0) + (parseFloat(montoNequi) || 0))}
+                            </p>
+                        </>
+                    ) : (
+                        <div className="form-group">
+                            <label>Monto:</label>
+                            <input
+                                type="number"
+                                aria-label="Monto del gasto"
+                                step="0.01"
+                                min="0"
+                                value={monto}
+                                onChange={(e) => setMonto(e.target.value)}
+                                required
+                            />
+                        </div>
+                    )}
                     <div className="form-buttons">
                         <button type="submit">{editingGasto ? 'Actualizar Gasto' : 'Registrar Gasto'}</button>
                         {editingGasto && (
@@ -356,7 +420,14 @@ const Gastos = () => {
                             <tr key={gasto.id}>
                                 <td>{gasto.concepto}</td>
                                 <td>{formatMoney(gasto.monto)}</td>
-                                <td>{gasto.medio_pago || 'Efectivo'}</td>
+                                <td>
+                                    {gasto.medio_pago || 'Efectivo'}
+                                    {gasto.medio_pago === 'Mixto' && (
+                                        <div className="gasto-mixto-detalle">
+                                            Efectivo: {formatMoney(gasto.monto_efectivo)} · Nequi: {formatMoney(gasto.monto_nequi)}
+                                        </div>
+                                    )}
+                                </td>
                                 <td>{new Date(gasto.fecha_gasto).toLocaleDateString('es-CO')}</td>
                                 <td className="acciones-gasto">
                                     <button className="edit-button" onClick={() => startEditGasto(gasto)}>Editar</button>

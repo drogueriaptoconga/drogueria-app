@@ -33,6 +33,52 @@ function normalizarMedioPago(valor) {
     return null;
 }
 
+function redondearDinero(valor) {
+    return Math.round(valor * 100) / 100;
+}
+
+function normalizarGasto(body) {
+    const concepto = String(body?.concepto || '').trim();
+    const medio = String(body?.medio_pago || '').trim();
+
+    if (!concepto) {
+        throw new Error('El concepto es obligatorio.');
+    }
+    if (![...MEDIOS_VALIDOS, 'Mixto'].includes(medio)) {
+        throw new Error('Selecciona si el gasto salió de Efectivo, Nequi o Mixto.');
+    }
+
+    if (medio === 'Mixto') {
+        const montoEfectivo = Number(body?.monto_efectivo);
+        const montoNequi = Number(body?.monto_nequi);
+        if (!Number.isFinite(montoEfectivo) || montoEfectivo <= 0 || !Number.isFinite(montoNequi) || montoNequi <= 0) {
+            throw new Error('En un gasto mixto, escribe un monto mayor a cero en Efectivo y en Nequi.');
+        }
+        const efectivo = redondearDinero(montoEfectivo);
+        const nequi = redondearDinero(montoNequi);
+        return {
+            concepto,
+            medio_pago: 'Mixto',
+            monto: redondearDinero(efectivo + nequi),
+            monto_efectivo: efectivo,
+            monto_nequi: nequi
+        };
+    }
+
+    const monto = Number(body?.monto);
+    if (!Number.isFinite(monto) || monto <= 0) {
+        throw new Error('El monto debe ser un número mayor a cero.');
+    }
+    const montoRedondeado = redondearDinero(monto);
+    return {
+        concepto,
+        medio_pago: medio,
+        monto: montoRedondeado,
+        monto_efectivo: medio === 'Efectivo' ? montoRedondeado : 0,
+        monto_nequi: medio === 'Nequi' ? montoRedondeado : 0
+    };
+}
+
 async function obtenerSaldos(client = db) {
     const { rows } = await client.query(
         `SELECT s.medio,
@@ -42,10 +88,18 @@ async function obtenerSaldos(client = db) {
                 s.actualizado_en
          FROM saldos_medios_pago s
          LEFT JOIN (
-            SELECT medio_pago, SUM(monto)::numeric(12,2) AS total_gastos
-            FROM gastos
-            GROUP BY medio_pago
-         ) g ON g.medio_pago = s.medio
+            SELECT medio, SUM(total)::numeric(12,2) AS total_gastos
+            FROM (
+                SELECT 'Efectivo' AS medio,
+                       COALESCE(monto_efectivo, CASE WHEN medio_pago = 'Efectivo' THEN monto ELSE 0 END) AS total
+                FROM gastos
+                UNION ALL
+                SELECT 'Nequi' AS medio,
+                       COALESCE(monto_nequi, CASE WHEN medio_pago = 'Nequi' THEN monto ELSE 0 END) AS total
+                FROM gastos
+            ) gastos_por_medio
+            GROUP BY medio
+         ) g ON g.medio = s.medio
          ORDER BY CASE WHEN s.medio = 'Efectivo' THEN 0 ELSE 1 END, s.medio`
     );
     return rows;
@@ -118,24 +172,23 @@ router.put('/saldos', requireAdmin, saldosClaveLimiter, async (req, res) => {
 
 // Registrar un nuevo gasto
 router.post('/', requireSellerOrAdmin, async (req, res) => {
-    const { concepto, monto, medio_pago } = req.body;
-    const medio = normalizarMedioPago(medio_pago);
-    const montoValue = Number(monto);
-
-    if (!concepto || !String(concepto).trim()) {
-        return res.status(400).json({ error: 'El concepto es obligatorio.' });
-    }
-    if (!Number.isFinite(montoValue) || montoValue <= 0) {
-        return res.status(400).json({ error: 'El monto debe ser un número mayor a cero.' });
-    }
-    if (!medio) {
-        return res.status(400).json({ error: 'Selecciona si el gasto salió de Efectivo o Nequi.' });
-    }
-
-    const query = `INSERT INTO gastos (fecha_gasto, concepto, monto, medio_pago)
-                   VALUES (CURRENT_DATE, $1, $2, $3) RETURNING id`;
+    let datos;
     try {
-        const result = await db.query(query, [String(concepto).trim(), montoValue, medio]);
+        datos = normalizarGasto(req.body);
+    } catch (error) {
+        return res.status(400).json({ error: error.message });
+    }
+
+    const query = `INSERT INTO gastos (fecha_gasto, concepto, monto, medio_pago, monto_efectivo, monto_nequi)
+                   VALUES (CURRENT_DATE, $1, $2, $3, $4, $5) RETURNING id`;
+    try {
+        const result = await db.query(query, [
+            datos.concepto,
+            datos.monto,
+            datos.medio_pago,
+            datos.monto_efectivo,
+            datos.monto_nequi
+        ]);
         const saldos = await obtenerSaldos();
         res.status(201).json({ message: 'Gasto registrado exitosamente', id: result.rows[0].id, saldos });
     } catch (err) {
@@ -146,7 +199,11 @@ router.post('/', requireSellerOrAdmin, async (req, res) => {
 
 // Obtener todos los gastos
 router.get('/', requireSellerOrAdmin, async (req, res) => {
-    const query = 'SELECT id, fecha_gasto, concepto, monto, medio_pago FROM gastos ORDER BY fecha_gasto DESC, id DESC';
+    const query = `SELECT id, fecha_gasto, concepto, monto, medio_pago,
+                          COALESCE(monto_efectivo, CASE WHEN medio_pago = 'Efectivo' THEN monto ELSE 0 END) AS monto_efectivo,
+                          COALESCE(monto_nequi, CASE WHEN medio_pago = 'Nequi' THEN monto ELSE 0 END) AS monto_nequi
+                   FROM gastos
+                   ORDER BY fecha_gasto DESC, id DESC`;
     try {
         const result = await db.query(query);
         res.json(result.rows);
@@ -159,20 +216,25 @@ router.get('/', requireSellerOrAdmin, async (req, res) => {
 // Actualizar un gasto
 router.put('/:id', requireSellerOrAdmin, async (req, res) => {
     const { id } = req.params;
-    const { concepto, monto, medio_pago } = req.body;
-    const medio = normalizarMedioPago(medio_pago);
-    const montoValue = Number(monto);
-
-    if (!concepto || String(concepto).trim() === '' || !Number.isFinite(montoValue) || montoValue <= 0) {
-        return res.status(400).json({ error: 'Concepto y monto válidos son requeridos.' });
-    }
-    if (!medio) {
-        return res.status(400).json({ error: 'Selecciona si el gasto salió de Efectivo o Nequi.' });
-    }
-
-    const query = 'UPDATE gastos SET concepto = $1, monto = $2, medio_pago = $3 WHERE id = $4';
+    let datos;
     try {
-        const result = await db.query(query, [String(concepto).trim(), montoValue, medio, id]);
+        datos = normalizarGasto(req.body);
+    } catch (error) {
+        return res.status(400).json({ error: error.message });
+    }
+
+    const query = `UPDATE gastos
+                   SET concepto = $1, monto = $2, medio_pago = $3, monto_efectivo = $4, monto_nequi = $5
+                   WHERE id = $6`;
+    try {
+        const result = await db.query(query, [
+            datos.concepto,
+            datos.monto,
+            datos.medio_pago,
+            datos.monto_efectivo,
+            datos.monto_nequi,
+            id
+        ]);
         if (result.rowCount === 0) {
             return res.status(404).json({ error: 'Gasto no encontrado.' });
         }
@@ -202,3 +264,4 @@ router.delete('/:id', requireSellerOrAdmin, async (req, res) => {
 });
 
 module.exports = router;
+module.exports.normalizarGasto = normalizarGasto;

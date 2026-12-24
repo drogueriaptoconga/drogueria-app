@@ -221,7 +221,7 @@ No se usa `fecha_vencimiento` aquí (hay esquemas antiguos sin esa columna).
 `id`, `venta_id`, `producto_id`, `cantidad_vendida`, `precio_venta`,
 `tipo_venta` (`Unidad` | `Sobre` | `Caja` | `Solo Sobre` | `Solo Caja`).
 
-**`gastos`**: `id`, `fecha_gasto`, `concepto`, `monto`.
+**`gastos`**: `id`, `fecha_gasto`, `concepto`, `monto`, `medio_pago` (`Efectivo` | `Nequi` | `Mixto`), `monto_efectivo`, `monto_nequi`. En un gasto `Mixto`, `monto = monto_efectivo + monto_nequi`.
 
 **`usuarios`**: `id`, `nombre_usuario`, `contrasena_hash`, `rol`, `activo`, `debe_cambiar_contrasena`.
 

@@ -153,6 +153,8 @@ table tbody tr:nth-child(even) {
 .btn-cancelar-saldos:hover { background:#f0fdfa; }
 .btn-cancelar-saldos:disabled { opacity:0.7; cursor:default; }
 .saldos-bloqueados-hint { margin: 0 0 10px; color:#475569; font-size:0.9rem; }
+.gasto-mixto-total { margin: -4px 0 12px; font-weight: 600; color: #0f766e; }
+.gasto-mixto-detalle { margin-top: 2px; font-size: 0.8rem; color: #555; }
 
 .medio-pago-options { display:flex; gap:10px; flex-wrap:wrap; }
 .medio-option {
