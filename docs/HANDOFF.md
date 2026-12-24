@@ -1386,7 +1386,8 @@ Un producto aparece en faltantes (boton Stock Bajo) si esta **gestionado** y est
   - OBS-09: `punto_destino` normalizado con `normalizarDestino`.
 - **Backend historial (`routes/historial.js`):** OBS-09 en `/traslados_detallado`.
 - **Backend productos (`routes/productos.js`):** OBS-07 `GET /alertas/vencimientos` usa `EXPIRING_SOON_SQL_CONDITION` (sin ventana fija de 7 días ni `LIMIT 10`); OBS-11 `PUT /:id` devuelve 404 si `rowCount === 0`. Documentación actualizada en `AGENTS.md` (regla 11) y `docs/REGLA_POR_VENCER.md`.
-- **Backend transacciones (`routes/ventas.js`, `routes/entradas.js`, `routes/traslados.js`):** OBS-11 `client` se obtiene dentro de `try` y se libera/roolback solo si existe.
+- **Backend transacciones (`routes/ventas.js`, `routes/entradas.js`, `routes/traslados.js`):** OBS-11 `client` se obtiene dentro de `try` y se libera/rollback solo si existe.
+- **Refuerzo adicional (`routes/gastos.js`):** en `PUT /api/gastos/saldos` el `client` se obtiene dentro de `try`, los saldos se leen dentro de la transacción antes de `COMMIT` y el `ROLLBACK`/`release` queda protegido. Smoke local: `GET /api/gastos/saldos` 200; `PUT` con clave incorrecta 403; `npm test` 55/55 OK.
 - **Frontend Punto de Venta (`fronted/src/pages/posScannerUtils.js`, `PuntoDeVenta.js`, `PuntoDeVenta.css`, tests):** OBS-04 precios reales, insignias de exclusivos (campos `venta_exclusiva_*`), stock disponible en resultados y advertencia cuando el carrito excede el stock.
 - **Frontend Reportes (`fronted/src/pages/Reportes.js`, `Reportes.test.js`):** OBS-02/05 `formatDate` local para `YYYY-MM-DD`.
 - **Tests frontend (`fronted/package.json`, `fronted/src/setupTests.js`):** mapeo Jest de `react-router/dom` y `TextEncoder/TextDecoder` para que `App.test.js` pase con react-router v7.

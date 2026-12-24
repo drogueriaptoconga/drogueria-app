@@ -77,8 +77,9 @@ router.put('/saldos', requireAdmin, saldosClaveLimiter, async (req, res) => {
         return res.status(500).json({ error: 'No se pudo verificar la clave.' });
     }
 
-    const client = await db.pool.connect();
+    let client;
     try {
+        client = await db.pool.connect();
         await client.query('BEGIN');
         for (const item of entradas) {
             const medio = normalizarMedioPago(item?.medio);
@@ -97,15 +98,21 @@ router.put('/saldos', requireAdmin, saldosClaveLimiter, async (req, res) => {
                 [medio, saldo]
             );
         }
+        const saldos = await obtenerSaldos(client);
         await client.query('COMMIT');
-        const saldos = await obtenerSaldos(db);
         res.json({ message: 'Saldos actualizados.', saldos });
     } catch (err) {
-        await client.query('ROLLBACK');
+        if (client) {
+            try {
+                await client.query('ROLLBACK');
+            } catch (rollbackError) {
+                console.error('Error al revertir actualización de saldos:', rollbackError);
+            }
+        }
         console.error('Error al actualizar saldos:', err);
         res.status(400).json({ error: err.message || 'Error interno del servidor' });
     } finally {
-        client.release();
+        if (client) client.release();
     }
 });
 
