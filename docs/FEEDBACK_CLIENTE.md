@@ -106,3 +106,12 @@ Arnold escribió a las 9:48 a.m.:
 - **2026-12-24 (asistente / implementación):** se protegió la edición de saldos iniciales: solo el administrador (Arnold) ve y puede guardar los campos, escribiendo su clave de administrador (la misma con la que entra a la app); el vendedor solo consulta saldos y registra/edita/borra gastos. Commit `127a16b`. Pendiente que Arnold actualice en Millo y pruebe.
 - **2026-12-24 6:33 a.m. (asistente a Arnold):** se le explicó que la casilla de saldo inicial de Efectivo y Nequi ya pide su clave de administrador y los pasos `ACTUALIZAR-DESDE-GIT.bat` → `APLICAR-MIGRACIONES.bat` → `INICIAR-APP.bat` → Ctrl+F5. Sin respuesta todavía.
 - **2026-12-24 6:53 a.m. (asistente a Arnold):** se le avisó que además quedaron arreglos en Reportes (ganancia y filtro por hora), Punto de Venta (precio real, stock disponible y aviso si el carrito supera el stock) y alertas de vencimiento con la regla de Por Vencer; actualizar con `ACTUALIZAR-DESDE-GIT.bat`, `INICIAR-APP.bat` y Ctrl+F5, sin migración nueva. Commit `56237e3`. Sin respuesta todavía.
+- **2026-12-24 7:50-8:05 a.m. (Arnold, WhatsApp; sesión restablecida con QR):**
+  - 7:50 a.m.: “Puedo cambiar la clave de forma manual desde mi pc ?”.
+  - 7:52 a.m.: “No me deja ingresar” + foto de Gastos con la alerta `localhost:3000 dice: no existe la relación «saldos_medios_pago»` al guardar saldos iniciales con “Clave de administrador”.
+  - 8:05 a.m.: “El punto de venta muestra el precio pero no el stok disponible”.
+- **2026-12-24 8:57 a.m. (asistente a Arnold):** se respondió:
+  1. La alerta de `saldos_medios_pago` es porque falta aplicar la migración en su PC: cerrar app → `ACTUALIZAR-DESDE-GIT.bat` → `APLICAR-MIGRACIONES.bat` (esperar “Migraciones aplicadas correctamente”) → `INICIAR-APP.bat` → Ctrl+F5.
+  2. Verificar arriba a la derecha `v7602f71` (o más nueva); el stock en Punto de Venta salió en la actualización de las 6:53 a.m. y debe verse como etiqueta verde `Stock: N`; si sigue sin verse, enviar captura.
+  3. La “clave de administrador” de Gastos es la misma de ingreso a la app; para cambiarla, estando logueado entrar a `http://localhost:3000/cambiar-contrasena` (mínimo 12 caracteres); si la olvidó, ejecutar `node scripts/reset-admin-password.js` en la carpeta de la app.
+- **Pendiente:** confirmación de Arnold tras actualizar y aplicar la migración; montos iniciales de Efectivo/Nequi.
