@@ -58,6 +58,10 @@ describe('Gastos - bloqueo de saldos iniciales', () => {
     expect(screen.getByLabelText('Saldo inicial Nequi bloqueado')).toBeDisabled();
     expect(screen.queryByPlaceholderText('Escribe tu clave para guardar los saldos')).not.toBeInTheDocument();
 
+    const totalEsperado = (150000).toLocaleString('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).replace(/\u00a0/g, ' ');
+    await waitFor(() => expect(screen.getByTestId('saldo-total').textContent.replace(/\u00a0/g, ' ')).toContain(totalEsperado));
+    expect(screen.getByText('Efectivo + Nequi')).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole('button', { name: 'Cambiar saldos iniciales' }));
 
     const efectivoEditable = screen.getByLabelText('Saldo inicial Efectivo');
@@ -99,6 +103,9 @@ describe('Gastos - bloqueo de saldos iniciales', () => {
     await waitFor(() => expect(efectivoBloqueado).toHaveValue(150000));
     expect(screen.queryByPlaceholderText('Escribe tu clave para guardar los saldos')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Guardar saldos iniciales' })).not.toBeInTheDocument();
+
+    const totalActualizado = (200000).toLocaleString('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).replace(/\u00a0/g, ' ');
+    await waitFor(() => expect(screen.getByTestId('saldo-total').textContent.replace(/\u00a0/g, ' ')).toContain(totalActualizado));
   });
 
   it('cancelar la edicion restaura los valores guardados y vuelve a bloquear', async () => {

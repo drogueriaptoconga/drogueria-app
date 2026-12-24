@@ -145,6 +145,11 @@ const Gastos = () => {
         setEditandoSaldos(false);
     };
 
+    const totalSaldos = MEDIOS.reduce((total, medio) => {
+        const saldo = saldos.find((s) => s.medio === medio);
+        return total + (Number(saldo?.saldo_actual) || 0);
+    }, 0);
+
     const handleGuardarSaldos = async (e) => {
         e.preventDefault();
         if (!esAdmin) {
@@ -201,6 +206,11 @@ const Gastos = () => {
                             </div>
                         );
                     })}
+                    <div className="saldo-card total" data-testid="saldo-total">
+                        <div className="saldo-medio">Saldo total</div>
+                        <div className="saldo-actual">{formatMoney(totalSaldos)}</div>
+                        <div className="saldo-detalle">Efectivo + Nequi</div>
+                    </div>
                 </div>
                 {esAdmin ? (
                     editandoSaldos ? (

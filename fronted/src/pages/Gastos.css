@@ -120,6 +120,7 @@ table tbody tr:nth-child(even) {
 }
 .saldo-card.efectivo { background: linear-gradient(135deg, #16a34a, #15803d); }
 .saldo-card.nequi { background: linear-gradient(135deg, #7c3aed, #5b21b6); }
+.saldo-card.total { background: linear-gradient(135deg, #0f766e, #115e59); }
 .saldo-medio { font-size: 0.95rem; opacity: 0.95; font-weight: 700; }
 .saldo-actual { font-size: 1.7rem; font-weight: 800; margin: 6px 0; }
 .saldo-detalle { font-size: 0.85rem; opacity: 0.95; }
