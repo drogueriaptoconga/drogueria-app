@@ -90,6 +90,11 @@ test('parsePorcelainStatus separa lockfiles generados por npm de otros cambios',
         lockFiles: ['fronted/package-lock.json'],
         otherFiles: [],
     });
+    // runSync aplica .trim(), por lo que el espacio inicial del status puede faltar.
+    assert.deepEqual(parsePorcelainStatus('M package-lock.json'), {
+        lockFiles: ['package-lock.json'],
+        otherFiles: [],
+    });
 });
 
 test('ensureDesktopMigrationBat no reescribe el archivo si ya esta igual', () => {

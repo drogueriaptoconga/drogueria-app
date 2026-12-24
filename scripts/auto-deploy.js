@@ -22,7 +22,7 @@ function parsePorcelainStatus(status) {
 
     const files = entries.map((line) => ({
         raw: line,
-        path: line.slice(3).trim().replace(/^"|"$/g, ''),
+        path: line.trim().replace(/^[MADRCU?!]{1,2}\s+/, '').trim().replace(/^"|"$/g, ''),
     }));
 
     return {
