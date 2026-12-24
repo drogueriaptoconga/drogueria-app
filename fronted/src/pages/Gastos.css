@@ -138,6 +138,20 @@ table tbody tr:nth-child(even) {
 }
 .btn-guardar-saldos:hover { background:#115e59; }
 .btn-guardar-saldos:disabled { opacity:0.7; cursor:default; }
+.saldo-input-group input:disabled {
+    background:#eef2f7;
+    color:#334155;
+    cursor:not-allowed;
+}
+.saldos-form-actions { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+.btn-editar-saldos,
+.btn-cancelar-saldos {
+    padding: 10px 16px; background:#fff; color:#0f766e; border:1px solid #0f766e; border-radius:4px; cursor:pointer; font-weight:600;
+}
+.btn-editar-saldos:hover,
+.btn-cancelar-saldos:hover { background:#f0fdfa; }
+.btn-cancelar-saldos:disabled { opacity:0.7; cursor:default; }
+.saldos-bloqueados-hint { margin: 0 0 10px; color:#475569; font-size:0.9rem; }
 
 .medio-pago-options { display:flex; gap:10px; flex-wrap:wrap; }
 .medio-option {

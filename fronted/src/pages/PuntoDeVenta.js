@@ -574,6 +574,7 @@ const PuntoDeVenta = () => {
                                         const availableOptions = getAvailableTipoVentaOptions(item);
                                         const consumo = consumoStock[String(item.id)];
                                         const excedeStock = Boolean(consumo && consumo.requeridas > consumo.stock);
+                                        const stockVisible = consumo ? consumo.stock : Math.max(0, Number(item.stock_total) || 0);
                                         
                                         return (
                                             <tr 
@@ -583,6 +584,11 @@ const PuntoDeVenta = () => {
                                             >
                                                 <td>
                                                     {item.nombre}
+                                                    <div className="cart-item-stock">
+                                                        <span className={stockVisible > 0 ? 'stock-badge' : 'stock-badge stock-empty'}>
+                                                            Stock: {stockVisible}
+                                                        </span>
+                                                    </div>
                                                     {item.tipo_venta === 'Solo Caja' && item.cantidad_solo_caja > 0 && (
                                                         <div className="cart-item-hint">
                                                             1 caja = {item.cantidad_solo_caja} sobres

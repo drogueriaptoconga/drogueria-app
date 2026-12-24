@@ -423,6 +423,10 @@ table tbody tr:hover {
     font-weight: normal;
 }
 
+.cart-item-stock {
+    margin-top: 4px;
+}
+
 /* Media Queries for Responsiveness */
 @media (max-width: 768px) {
     .main-content {

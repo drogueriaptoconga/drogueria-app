@@ -22,6 +22,6 @@ test('focuses the first field when navigating to a module without its own autofo
   await screen.findByRole('heading', { name: 'Gestión de Gastos' });
 
   await waitFor(() => {
-    expect(document.querySelector('.gastos-container input')).toHaveFocus();
+    expect(document.querySelector('.gastos-container input:not([disabled])')).toHaveFocus();
   });
 });

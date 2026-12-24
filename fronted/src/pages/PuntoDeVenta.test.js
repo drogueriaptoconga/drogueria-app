@@ -201,6 +201,27 @@ describe('PuntoDeVenta scanner flow', () => {
     expect(screen.queryByText('$0')).not.toBeInTheDocument();
   });
 
+  it('muestra el stock del producto en el carrito al escanearlo', async () => {
+    const producto = {
+      ...productoBase,
+      id: 16,
+      nombre: 'Producto con stock',
+      codigo_producto: '7700000000016',
+      stock_total: 7,
+    };
+    axios.get.mockResolvedValue({ data: [producto] });
+
+    render(<PuntoDeVenta />);
+
+    const input = screen.getByPlaceholderText('Buscar producto por nombre o código...');
+    fireEvent.change(input, { target: { value: '7700000000016' } });
+    fireEvent.keyDown(input, { key: 'Enter', code: 'Enter', bubbles: true });
+
+    await waitFor(() => expect(screen.getByText('Producto con stock')).toBeInTheDocument());
+    expect(document.querySelector('.cart-item-stock .stock-badge')).toHaveTextContent('Stock: 7');
+    expect(document.querySelectorAll('.search-result-item')).toHaveLength(0);
+  });
+
   it('advierte en el carrito cuando se supera el stock disponible', async () => {
     const producto = {
       ...productoBase,
