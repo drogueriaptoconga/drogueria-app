@@ -1396,3 +1396,10 @@ Un producto aparece en faltantes (boton Stock Bajo) si esta **gestionado** y est
 - **Smoke local (solo lectura):** `drogueria_millo` — rango 09–16 dic: resumen ganancia $498.506,75 y ventas por vendedor $498.507; filtro 16-dic 11:00–11:59: 2 ventas / $9.200; traslados devuelven “Conga”; `alertas/vencimientos` devuelve los mismos 22 productos que `?warning=true`. En `drogueria_app`: sin datos, `PUT` inexistente devuelve 404.
 - **Riesgo/residual:** `alertas/vencimientos` sin uso actual en frontend; OBS-03 (datos reales), OBS-06 (zona horaria), OBS-10/OBS-12/OBS-13 y validación en Millo siguen pendientes de decisión/verificación humana.
 - **Siguiente paso:** commit y push a `origin/main`; Arnold actualiza en Millo (`ACTUALIZAR-DESDE-GIT.bat` → `INICIAR-APP.bat` → Ctrl+F5) y prueba POS, Reportes y Productos.
+
+### 2026-12-24 08:45 a.m. - Reinicio del PC durante la ventana; WhatsApp Web pide QR
+
+- **Hecho observado:** el PC se reinició a las 08:39:36 a.m. (no por acción del agente). Al retomar (08:44) `keep_awake.ps1` estaba detenido y Chrome/WhatsApp Web se había reiniciado; la pestaña compartida ya no existía.
+- **Acciones:** se reinició `keep_awake.ps1` (nuevo PID 3468, sin `keep_awake.stop`) y se reabrió la pestaña compartida `whatsapp` (`keepOpen`, id `whatsapp`) en `https://web.whatsapp.com/`. WhatsApp Web pide **escanear código QR** de nuevo; no se pudo leer ni enviar mensajes desde las 08:39. La pestaña queda abierta en el QR para que el humano la vincule (no cerrar).
+- **Verificación local:** `SHOW timezone;` en PostgreSQL local (`drogueria_app`) = `America/Bogota` (solo lectura). Falta verificar Millo/Supabase.
+- **Estado del código:** sin cambios pendientes; últimos commits en `origin/main`: `785b09e`, `e9222d6`, `56237e3`. No se tocaron datos reales ni Supabase.

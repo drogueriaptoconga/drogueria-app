@@ -156,7 +156,7 @@ Revisión adicional de código, datos reales (`drogueria_millo`) y pantallas de 
 
 ### A. Doctor técnico — hallazgos adicionales
 
-- `[ ]` **Punto de Venta: insignias de “Solo Sobre / Solo Caja” nunca aparecen en la búsqueda**
+- `[x]` **Punto de Venta: insignias de “Solo Sobre / Solo Caja” nunca aparecen en la búsqueda** (corregido 2026-12-24; OBS-04)
   - `fronted/src/pages/PuntoDeVenta.js` evalúa `product.solo_sobre` y `product.solo_caja`, pero la API devuelve `venta_exclusiva_sobre` y `venta_exclusiva_caja`. Esos campos no existen en la respuesta, así que las etiquetas no se muestran.
   - Además, el resultado de búsqueda muestra siempre `product.precio_unidad`: en productos exclusivos suele ser `0`/nulo. En la base real hay **169 productos exclusivos** (133 Solo Sobre + 58 Solo Caja − 22 con ambos) y **19 productos con stock y `precio_unidad = 0`**; al buscarlos en el POS aparecen como “$0”.
   - Mejora: usar los campos correctos y mostrar el precio que aplica según el modo (Solo Sobre / Solo Caja) y el stock disponible.
@@ -172,20 +172,20 @@ Revisión adicional de código, datos reales (`drogueria_millo`) y pantallas de 
   - Las columnas `fecha_venta` y `fecha_entrada` son `timestamp without time zone`; las consultas usan `(fecha AT TIME ZONE 'America/Bogota')::date`. Con la sesión de PostgreSQL en `America/Bogota` funciona bien (como en `drogueria_millo`), pero si la sesión está en UTC (p. ej. Supabase) las ventas de la noche podrían caer en el día siguiente.
   - Verificar `SHOW timezone;` en el PostgreSQL de Millo y en cualquier entorno remoto antes de confiar en reportes por día. Alternativa robusta: usar columnas `timestamptz` o fijar la zona en la conexión.
 
-- `[ ]` **`GET /api/productos/alertas/vencimientos` usa una ventana fija de 7 días**
+- `[x]` **`GET /api/productos/alertas/vencimientos` usa una ventana fija de 7 días** (corregido 2026-12-24; OBS-07)
   - Ignora `dias_alerta_vencimiento` por producto (mientras el filtro “Por Vencer” y las estadísticas sí lo usan). Además limita a 10 resultados. Conviene alinearlo con la regla por producto para que las alertas sean coherentes.
 
-- `[ ]` **`GET /api/reportes/resumen` con una sola fecha**
+- `[x]` **`GET /api/reportes/resumen` con una sola fecha** (corregido 2026-12-24; OBS-08)
   - Si se envía solo `startDate` o solo `endDate`, las ventas sí se filtran, pero gastos, inversión en entradas y traslados solo aplican filtro cuando vienen ambas fechas. Puede dar totales inconsistentes en usos externos. Validar en backend que ambas fechas sean obligatorias o aplicar el filtro parcial correctamente.
 
-- `[ ]` **Endpoints secundarios de traslados sin normalizar destino**
+- `[x]` **Endpoints secundarios de traslados sin normalizar destino** (corregido 2026-12-24; OBS-09)
   - `/api/reportes/traslados-detalle` y `/api/historial/traslados_detallado` devuelven “c” en los 6 traslados viejos, mientras `/api/traslados` y `/api/traslados/estadisticas` ya muestran “Conga”. Hoy esas rutas no se usan en la interfaz; unificar cuando se usen.
 
 - `[ ]` **Rendimiento de listas grandes**
   - `GET /api/productos` devuelve los 2.959 productos completos y el frontend renderiza toda la tabla de una sola vez (también 611 filas en Faltantes). En PC puede ir bien, pero conviene paginación/virtualización o carga por scroll; búsqueda con `ILIKE %texto%` sin índice.
   - La búsqueda de productos muestra un overlay global “Procesando…” en cada tecleo (debounce 300 ms); puede sentirse pesado. Mejor spinner local o skeleton.
 
-- `[ ]` **Deuda técnica ya conocida (revisar al tocar backend)**
+- `[~]` **Deuda técnica conocida (revisada 2026-12-24; OBS-11):** corregidos `db.pool.connect()` fuera de `try`, `PUT /api/productos/:id` con verificación de `rowCount` y `App.test.js`. Sigue pendiente decidir el manejo de sesiones en memoria y agregar pruebas E2E.
   - `db.pool.connect()` fuera de `try` en ventas/entradas/traslados: si falla la conexión puede quedar una promesa rechazada sin capturar.
   - `PUT /api/productos/:id` no verifica `rowCount`: responde éxito aunque el id no exista.
   - Sesiones en memoria: al reiniciar el backend se cierran todas las sesiones (obliga a iniciar sesión de nuevo).
@@ -442,7 +442,7 @@ Pruebas en local (`drogueria_app` para escritura/smoke; `drogueria_millo` solo l
 ### Pendientes que siguen abiertos
 
 - `[ ]` **OBS-03 (datos reales):** producto 2028 y productos sin modo de venta / valores heredados; requiere autorización de Arnold.
-- `[ ]` **OBS-06:** verificar `SHOW timezone;` en Millo/Supabase (solo lectura).
+- `[ ]` **OBS-06:** verificar `SHOW timezone;` en Millo/Supabase (solo lectura). En local `drogueria_app` ya se verificó el 2026-12-24: `America/Bogota`.
 - `[ ]` **OBS-10 y OBS-13:** rendimiento, UX/diseño y renombrado “Stock Bajo” → “Faltantes”; requieren priorización del cliente.
 - `[ ]` **OBS-12:** observaciones menores de cálculos históricos; no se tocaron datos.
 - `[ ]` **Verificación en Millo:** Arnold debe actualizar (`ACTUALIZAR-DESDE-GIT.bat` → `INICIAR-APP.bat` → Ctrl+F5) y probar POS/Reportes/Productos.
