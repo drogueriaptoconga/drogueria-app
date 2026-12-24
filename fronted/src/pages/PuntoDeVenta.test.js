@@ -175,4 +175,58 @@ describe('PuntoDeVenta scanner flow', () => {
     expect(input).toHaveFocus();
     expect(document.querySelectorAll('.search-result-item')).toHaveLength(0);
   });
+
+  it('muestra precio real, stock e insignias de exclusivo en los resultados de busqueda', async () => {
+    const exclusivo = {
+      ...productoBase,
+      id: 77,
+      nombre: 'Crema Exclusiva Caja',
+      precio_unidad: 0,
+      venta_exclusiva_caja: true,
+      precio_solo_caja: 110000,
+      cantidad_solo_caja: 10,
+      stock_total: 4,
+    };
+    axios.get.mockResolvedValue({ data: [exclusivo] });
+
+    render(<PuntoDeVenta />);
+
+    const input = screen.getByPlaceholderText('Buscar producto por nombre o código...');
+    fireEvent.change(input, { target: { value: '7703153028695' } });
+
+    await waitFor(() => expect(screen.getByText('Crema Exclusiva Caja')).toBeInTheDocument());
+    expect(screen.getByText('$110.000')).toBeInTheDocument();
+    expect(screen.getByText('Stock: 4')).toBeInTheDocument();
+    expect(screen.getByText('Solo Caja')).toBeInTheDocument();
+    expect(screen.queryByText('$0')).not.toBeInTheDocument();
+  });
+
+  it('advierte en el carrito cuando se supera el stock disponible', async () => {
+    const producto = {
+      ...productoBase,
+      id: 15,
+      nombre: 'Jarabe Prueba',
+      precio_por_sobre: 0,
+      precio_por_caja: 0,
+      unidades_por_sobre: 0,
+      unidades_por_caja: 0,
+      stock_total: 1,
+    };
+    axios.get.mockResolvedValue({ data: [producto] });
+
+    render(<PuntoDeVenta />);
+
+    const input = screen.getByPlaceholderText('Buscar producto por nombre o código...');
+    fireEvent.change(input, { target: { value: '7700000000015' } });
+    fireEvent.keyDown(input, { key: 'Enter', code: 'Enter', bubbles: true });
+
+    await waitFor(() => expect(screen.getByText('Jarabe Prueba')).toBeInTheDocument());
+    expect(screen.queryByText(/Excede el stock disponible/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '+' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Excede el stock disponible (1).')).toBeInTheDocument();
+    });
+  });
 });

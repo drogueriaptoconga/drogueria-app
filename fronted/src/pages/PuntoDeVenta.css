@@ -99,10 +99,61 @@ h1 {
     padding: 10px;
     cursor: pointer;
     border-bottom: 1px solid #eee;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
 }
 
 .search-result-item:hover {
     background-color: #f0f0f0;
+}
+
+.search-result-name {
+    flex: 1 1 220px;
+    font-weight: 600;
+    color: #004d40;
+}
+
+.search-result-price {
+    font-weight: 600;
+    color: #1b5e20;
+}
+
+.badge-solo,
+.stock-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.badge-solo {
+    background-color: #fff3cd;
+    color: #7a5600;
+}
+
+.stock-badge {
+    background-color: #e8f5e9;
+    color: #1b5e20;
+}
+
+.stock-badge.stock-empty {
+    background-color: #fdecea;
+    color: #b00020;
+}
+
+.cart-row-over-stock {
+    background-color: #fff4f4;
+}
+
+.cart-stock-warning {
+    margin-top: 2px;
+    font-size: 0.8rem;
+    color: #b00020;
+    font-weight: 600;
 }
 
 .cart-section {

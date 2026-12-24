@@ -48,3 +48,35 @@ test('calculateMonthlyAverages devuelve cero cuando no hay ventas', () => {
   assert.equal(averages.promedioMensual, 0);
   assert.equal(averages.promedioDiaConVenta, 0);
 });
+
+test('normalizeTime reconoce horas HH:MM y HH:MM:SS para los filtros del reporte', () => {
+  assert.equal(reportesModule.normalizeTime('11:00'), '11:00:00');
+  assert.equal(reportesModule.normalizeTime(' 11:00:00 '), '11:00:00');
+  assert.equal(reportesModule.normalizeTime(''), null);
+  assert.equal(reportesModule.normalizeTime('hora invalida'), null);
+});
+
+test('buildDateRangeCondition arma filtros simetricos para rango completo o parcial', () => {
+  const rango = reportesModule.buildDateRangeCondition('fecha', '2026-12-01', '2026-12-16');
+  assert.equal(rango.sql, 'fecha >= $1::date AND fecha <= $2::date');
+  assert.deepEqual(rango.params, ['2026-12-01', '2026-12-16']);
+
+  const soloInicio = reportesModule.buildDateRangeCondition('fecha', '2026-12-01', null);
+  assert.equal(soloInicio.sql, 'fecha >= $1::date');
+  assert.deepEqual(soloInicio.params, ['2026-12-01']);
+
+  const soloFin = reportesModule.buildDateRangeCondition('fecha', null, '2026-12-16');
+  assert.equal(soloFin.sql, 'fecha <= $1::date');
+  assert.deepEqual(soloFin.params, ['2026-12-16']);
+
+  const sinFiltro = reportesModule.buildDateRangeCondition('fecha', null, null);
+  assert.equal(sinFiltro.sql, '');
+  assert.deepEqual(sinFiltro.params, []);
+});
+
+test('la ganancia de ventas por vendedor usa el costo guardado en la linea de venta', () => {
+  assert.match(reportesModule.GANANCIA_LINEA_VENTA_SQL, /COALESCE\(dv\.costo_unitario/);
+  assert.match(reportesModule.GANANCIA_LINEA_VENTA_SQL, /venta_exclusiva_sobre/);
+  assert.match(reportesModule.GANANCIA_LINEA_VENTA_SQL, /venta_exclusiva_caja/);
+  assert.match(reportesModule.GANANCIA_LINEA_VENTA_SQL, /unidades_por_caja/);
+});

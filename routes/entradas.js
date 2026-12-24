@@ -155,9 +155,10 @@ router.post('/', async (req, res) => {
     }
 
     // Obtener cliente de la conexión
-    const client = await db.pool.connect();
+    let client;
     
     try {
+        client = await db.pool.connect();
         await client.query('BEGIN');
 
             // 1. Validar y normalizar datos numéricos recibidos
@@ -165,11 +166,11 @@ router.post('/', async (req, res) => {
             const nuevoCosto = Number(costo_unidad_entrada);
             const productoIdNum = Number(producto_id);
         if (!Number.isInteger(cantidadNueva) || cantidadNueva <= 0) {
-            await client.query('ROLLBACK');
+            if (client) await client.query('ROLLBACK');
             return res.status(400).json({ error: 'La cantidad de entrada debe ser un número entero positivo' });
         }
         if (!Number.isFinite(nuevoCosto) || nuevoCosto <= 0) {
-            await client.query('ROLLBACK');
+            if (client) await client.query('ROLLBACK');
             return res.status(400).json({ error: 'El costo de compra debe ser un número válido mayor a 0' });
         }
 
@@ -180,7 +181,7 @@ router.post('/', async (req, res) => {
         );
 
         if (productResult.rows.length === 0) {
-            await client.query('ROLLBACK');
+            if (client) await client.query('ROLLBACK');
             return res.status(404).json({ error: 'Producto no encontrado' });
         }
 
@@ -252,7 +253,7 @@ router.post('/', async (req, res) => {
         if (fecha_vencimiento) {
             const fechaVenc = new Date(fecha_vencimiento);
             if (Number.isNaN(fechaVenc.getTime())) {
-                await client.query('ROLLBACK');
+                if (client) await client.query('ROLLBACK');
                 return res.status(400).json({ error: 'La fecha de vencimiento no es válida' });
             }
         }
@@ -380,7 +381,7 @@ router.post('/', async (req, res) => {
         res.status(201).json(responseData);
 
     } catch (error) {
-        await client.query('ROLLBACK');
+        if (client) await client.query('ROLLBACK');
         console.error('❌ Error en la transacción:', error);
         if (process.env.NODE_ENV !== 'production') {
             console.error(error.stack);
@@ -391,7 +392,7 @@ router.post('/', async (req, res) => {
             detalle
         });
     } finally {
-        client.release();
+        if (client) client.release();
     }
 });
 

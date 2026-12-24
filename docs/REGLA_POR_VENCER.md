@@ -12,7 +12,7 @@ El botón **“Por Vencer”** de Productos (`GET /api/productos?warning=true`) 
 4. **`stock_total > 0`** (solo con stock disponible; se ocultan los que estén en 0 o sin stock)
 
 - “Vencidos” (`?expired=true`) **no se cambió** (sigue solo con `fecha_vencimiento < CURRENT_DATE`, sin filtro de stock).
-- `GET /api/productos/alertas/vencimientos` **no se cambió** (ventana fija de 7 días y límite 10; OBS-07 pendiente aparte).
+- `GET /api/productos/alertas/vencimientos` **se alineó el 2026-12-24 (OBS-07):** usa la misma condición (`EXPIRING_SOON_SQL_CONDITION`: fecha entre hoy y hoy + `dias_alerta_vencimiento` y `stock_total > 0`) y ya no tiene ventana fija de 7 días ni límite de 10. En copia local `drogueria_millo` devuelve los mismos 22 productos que `?warning=true`.
 - Badge de fila (`frontend/src/pages/productUtils.js` `getExpirationStatus`) se mantiene igual.
 
 ## Regla anterior (para referencia)

@@ -208,12 +208,8 @@ router.get('/alertas/vencimientos', requireAdmin, async (req, res) => {
                 dias_alerta_vencimiento,
                 (fecha_vencimiento - CURRENT_DATE) as dias_restantes
             FROM productos 
-            WHERE 
-                fecha_vencimiento IS NOT NULL 
-                AND fecha_vencimiento >= CURRENT_DATE 
-                AND fecha_vencimiento <= (CURRENT_DATE + INTERVAL '7 days')
+            WHERE ${EXPIRING_SOON_SQL_CONDITION}
             ORDER BY fecha_vencimiento ASC
-            LIMIT 10
         `;
         
         const result = await db.query(query);
@@ -507,7 +503,7 @@ router.put('/:id', requireAdmin, async (req, res) => {
             WHERE id = $28
         `;
 
-        await db.query(query, 
+        const updateResult = await db.query(query,
             [
                 codigoProductoNormalizado, nombre, costo_unidad, precio_unidad, stock_total,
                 m_unidad || null, stock_minimo_alerta || null,
@@ -522,6 +518,10 @@ router.put('/:id', requireAdmin, async (req, res) => {
                 id
             ]
         );
+
+        if (updateResult.rowCount === 0) {
+            return res.status(404).json({ error: 'Producto no encontrado' });
+        }
         
         res.json({ message: 'Producto actualizado exitosamente' });
     } catch (err) {

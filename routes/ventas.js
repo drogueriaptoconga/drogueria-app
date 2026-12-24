@@ -162,9 +162,10 @@ router.post('/', async (req, res) => {
     }
 
     // Obtener un cliente de la conexión para la transacción
-    const client = await db.pool.connect();
+    let client;
 
     try {
+        client = await db.pool.connect();
         // Iniciar la transacción
         await client.query('BEGIN');
 
@@ -256,12 +257,12 @@ router.post('/', async (req, res) => {
 
     } catch (error) {
         // 5. Revertir la transacción si hay un error
-        await client.query('ROLLBACK');
+        if (client) await client.query('ROLLBACK');
         console.error('Error en la transacción de venta:', error);
         res.status(400).json({ error: error.message });
     } finally {
         // 6. Liberar la conexión
-        client.release();
+        if (client) client.release();
     }
 });
 
@@ -275,9 +276,10 @@ router.put('/:id/anular', requireAdmin, async (req, res) => {
         return res.status(400).json({ error: 'Se requiere un motivo de anulación.' });
     }
 
-    const client = await db.pool.connect();
+    let client;
 
     try {
+        client = await db.pool.connect();
         await client.query('BEGIN');
 
         const ventaResult = await client.query(
@@ -286,13 +288,13 @@ router.put('/:id/anular', requireAdmin, async (req, res) => {
         );
 
         if (ventaResult.rows.length === 0) {
-            await client.query('ROLLBACK');
+            if (client) await client.query('ROLLBACK');
             return res.status(404).json({ error: 'Venta no encontrada.' });
         }
 
         const venta = ventaResult.rows[0];
         if (venta.anulado === true) {
-            await client.query('ROLLBACK');
+            if (client) await client.query('ROLLBACK');
             return res.status(400).json({ error: 'La venta ya fue anulada previamente.' });
         }
 
@@ -347,11 +349,11 @@ router.put('/:id/anular', requireAdmin, async (req, res) => {
         await client.query('COMMIT');
         res.json({ message: 'Venta anulada correctamente.' });
     } catch (error) {
-        await client.query('ROLLBACK');
+        if (client) await client.query('ROLLBACK');
         console.error('Error al anular venta:', error);
         res.status(500).json({ error: 'Error interno al anular la venta.' });
     } finally {
-        client.release();
+        if (client) client.release();
     }
 });
 

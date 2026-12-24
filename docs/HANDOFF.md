@@ -1375,3 +1375,23 @@ Un producto aparece en faltantes (boton Stock Bajo) si esta **gestionado** y est
 - **Pruebas:** `node --check routes/gastos.js` OK; `npm test` 52/52 OK; `fronted npm run build` OK. Sin migración nueva.
 - **Commit:** `127a16b` en `origin/main`.
 - **Pendiente:** Arnold debe actualizar en Millo (`ACTUALIZAR-DESDE-GIT.bat` → `INICIAR-APP.bat` → Ctrl+F5) y probar con su clave; confirmar montos iniciales. No se tocaron datos reales.
+
+### 2026-12-24 (madrugada) - Correcciones OBS-01/02/04/05/07/08/09 y deuda acotada OBS-11
+
+- **Contexto:** trabajo autónomo de la sesión Montaje (06:35–11:00 a.m.) sobre hallazgos claros de `docs/OBSERVACIONES.md`, sin tocar datos reales ni Supabase.
+- **Backend reportes (`routes/reportes.js`):**
+  - OBS-01: `normalizeTime` con regex `/^\d{2}:\d{2}$/` (acepta `HH:MM` y `HH:MM:SS`).
+  - OBS-02: constante `GANANCIA_LINEA_VENTA_SQL` compartida entre `/resumen` y `/ventas_por_vendedor`, con `COALESCE(dv.costo_unitario, CASE ...)` y flags de exclusividad/unidades por caja/sobre.
+  - OBS-08: `buildDateRangeCondition` aplica filtros simétricos con una o ambas fechas en ventas, gastos, entradas y traslados.
+  - OBS-09: `punto_destino` normalizado con `normalizarDestino`.
+- **Backend historial (`routes/historial.js`):** OBS-09 en `/traslados_detallado`.
+- **Backend productos (`routes/productos.js`):** OBS-07 `GET /alertas/vencimientos` usa `EXPIRING_SOON_SQL_CONDITION` (sin ventana fija de 7 días ni `LIMIT 10`); OBS-11 `PUT /:id` devuelve 404 si `rowCount === 0`. Documentación actualizada en `AGENTS.md` (regla 11) y `docs/REGLA_POR_VENCER.md`.
+- **Backend transacciones (`routes/ventas.js`, `routes/entradas.js`, `routes/traslados.js`):** OBS-11 `client` se obtiene dentro de `try` y se libera/roolback solo si existe.
+- **Frontend Punto de Venta (`fronted/src/pages/posScannerUtils.js`, `PuntoDeVenta.js`, `PuntoDeVenta.css`, tests):** OBS-04 precios reales, insignias de exclusivos (campos `venta_exclusiva_*`), stock disponible en resultados y advertencia cuando el carrito excede el stock.
+- **Frontend Reportes (`fronted/src/pages/Reportes.js`, `Reportes.test.js`):** OBS-02/05 `formatDate` local para `YYYY-MM-DD`.
+- **Tests frontend (`fronted/package.json`, `fronted/src/setupTests.js`):** mapeo Jest de `react-router/dom` y `TextEncoder/TextDecoder` para que `App.test.js` pase con react-router v7.
+- **Pruebas backend (`test/reportes.test.js`):** casos para `normalizeTime`, `buildDateRangeCondition` y SQL de ganancia.
+- **Comandos ejecutados:** `node --check` sobre los 6 routers tocados OK; backend `npm test` 55/55 OK; frontend `npm test -- --watchAll=false` 6 suites / 33 pruebas OK; `fronted npm run build` OK.
+- **Smoke local (solo lectura):** `drogueria_millo` — rango 09–16 dic: resumen ganancia $498.506,75 y ventas por vendedor $498.507; filtro 16-dic 11:00–11:59: 2 ventas / $9.200; traslados devuelven “Conga”; `alertas/vencimientos` devuelve los mismos 22 productos que `?warning=true`. En `drogueria_app`: sin datos, `PUT` inexistente devuelve 404.
+- **Riesgo/residual:** `alertas/vencimientos` sin uso actual en frontend; OBS-03 (datos reales), OBS-06 (zona horaria), OBS-10/OBS-12/OBS-13 y validación en Millo siguen pendientes de decisión/verificación humana.
+- **Siguiente paso:** commit y push a `origin/main`; Arnold actualiza en Millo (`ACTUALIZAR-DESDE-GIT.bat` → `INICIAR-APP.bat` → Ctrl+F5) y prueba POS, Reportes y Productos.

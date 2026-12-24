@@ -3,6 +3,7 @@ const express = require('express');
 const router = express.Router();
 const db = require('../db');
 const { denyIfAsesor } = require('../middleware/roles');
+const { normalizarDestino } = require('./traslados');
 const BUSINESS_TIMEZONE = 'America/Bogota';
 const BUSINESS_DATE_SQL = `(NOW() AT TIME ZONE '${BUSINESS_TIMEZONE}')::date`;
 const VENTA_DATE_SQL = `(fecha_venta AT TIME ZONE '${BUSINESS_TIMEZONE}')::date`;
@@ -67,9 +68,46 @@ function buildEntrySummary({ totalProductos = 0, totalUnidades = 0, totalInversi
     };
 }
 
+function normalizeTime(value) {
+    if (!value) return null;
+    const trimmed = String(value).trim();
+    if (/^\d{2}:\d{2}$/.test(trimmed)) return `${trimmed}:00`;
+    if (/^\d{2}:\d{2}:\d{2}$/.test(trimmed)) return trimmed;
+    return null;
+}
+
+function buildDateRangeCondition(column, start, end) {
+    const clauses = [];
+    const params = [];
+    if (start) {
+        params.push(start);
+        clauses.push(`${column} >= $${params.length}::date`);
+    }
+    if (end) {
+        params.push(end);
+        clauses.push(`${column} <= $${params.length}::date`);
+    }
+    return { sql: clauses.join(' AND '), params };
+}
+
+// Ganancia de una linea de venta con el costo guardado al momento de vender.
+// Si una venta vieja no tiene costo_unitario, se usa la misma regla de respaldo
+// que Resumen e Historial (incluidos los productos de venta exclusiva).
+const GANANCIA_LINEA_VENTA_SQL = `(dv.precio_venta - COALESCE(dv.costo_unitario, CASE dv.tipo_venta
+    WHEN 'Unidad' THEN COALESCE(p.costo_unidad, 0)
+    WHEN 'Sobre' THEN CASE WHEN COALESCE(p.venta_exclusiva_sobre, false) THEN COALESCE(p.costo_unidad, 0) ELSE COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_sobre, 0) END
+    WHEN 'Caja' THEN CASE WHEN COALESCE(p.venta_exclusiva_caja, false) THEN COALESCE(p.costo_unidad, 0) ELSE COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_caja, 0) END
+    WHEN 'Solo Sobre' THEN COALESCE(p.costo_unidad, 0)
+    WHEN 'Solo Caja' THEN COALESCE(p.costo_unidad, 0) * COALESCE(NULLIF(p.cantidad_solo_caja, 0), 1)
+    ELSE COALESCE(p.costo_unidad, 0)
+END)) * dv.cantidad_vendida`;
+
 router.buildFinancialSummary = buildFinancialSummary;
 router.buildEntrySummary = buildEntrySummary;
 router.calculateMonthlyAverages = calculateMonthlyAverages;
+router.normalizeTime = normalizeTime;
+router.buildDateRangeCondition = buildDateRangeCondition;
+router.GANANCIA_LINEA_VENTA_SQL = GANANCIA_LINEA_VENTA_SQL;
 
 // Ruta para obtener el reporte de ventas del día
 router.get('/ventas_diarias', denyIfAsesor, async (req, res) => {
@@ -296,19 +334,13 @@ router.get('/resumen', denyIfAsesor, async (req, res) => {
         const start = startDate || null;
         const end = endDate || null;
 
-        const whereClause = [];
-        const params = [];
-
-        if (start) {
-            whereClause.push(`(v.fecha_venta AT TIME ZONE '${BUSINESS_TIMEZONE}')::date >= $${params.length + 1}::date`);
-            params.push(start);
-        }
-        if (end) {
-            whereClause.push(`(v.fecha_venta AT TIME ZONE '${BUSINESS_TIMEZONE}')::date <= $${params.length + 1}::date`);
-            params.push(end);
-        }
-
-        const whereSql = whereClause.length ? `AND ${whereClause.join(' AND ')}` : '';
+        const ventaFecha = buildDateRangeCondition(
+            `(v.fecha_venta AT TIME ZONE '${BUSINESS_TIMEZONE}')::date`,
+            start,
+            end
+        );
+        const whereSql = ventaFecha.sql ? `AND ${ventaFecha.sql}` : '';
+        const params = ventaFecha.params;
 
         const ingresosQuery = `
             SELECT
@@ -328,31 +360,30 @@ router.get('/resumen', denyIfAsesor, async (req, res) => {
             WHERE COALESCE(v.anulado, false) = false ${whereSql}
         `;
 
+        const gastoFecha = buildDateRangeCondition(
+            `(g.fecha_gasto AT TIME ZONE '${BUSINESS_TIMEZONE}')::date`,
+            start,
+            end
+        );
         const gastosQuery = `
             SELECT COALESCE(SUM(g.monto), 0) AS total_gastos
             FROM gastos g
-            WHERE 1 = 1 ${start && end ? `AND (g.fecha_gasto AT TIME ZONE '${BUSINESS_TIMEZONE}')::date BETWEEN $1::date AND $2::date` : ''}
+            WHERE 1 = 1${gastoFecha.sql ? ` AND ${gastoFecha.sql}` : ''}
         `;
 
+        const entradaFecha = buildDateRangeCondition(ENTRADA_DATE_SQL, start, end);
         const inversionQuery = `
             SELECT COALESCE(SUM(e.cantidad_entrada * e.costo_unidad_entrada), 0) AS total_inversion_entradas
             FROM entradas_stock e
             WHERE COALESCE(e.anulado, false) = false
-              AND (e.observaciones IS NULL OR e.observaciones NOT ILIKE 'TRASLADO%') ${start && end ? `AND ${ENTRADA_DATE_SQL} BETWEEN $1::date AND $2::date` : ''}
+              AND (e.observaciones IS NULL OR e.observaciones NOT ILIKE 'TRASLADO%')${entradaFecha.sql ? ` AND ${entradaFecha.sql}` : ''}
         `;
 
         const capitalResult = await db.query('SELECT SUM(stock_total * costo_unidad) AS capital_invertido FROM productos');
         const totalCapitalInvertido = parseFloat(capitalResult.rows[0]?.capital_invertido) || 0;
 
         const gananciaQuery = `
-            SELECT COALESCE(SUM((dv.precio_venta - COALESCE(dv.costo_unitario, CASE dv.tipo_venta
-                WHEN 'Unidad' THEN COALESCE(p.costo_unidad, 0)
-                WHEN 'Sobre' THEN CASE WHEN COALESCE(p.venta_exclusiva_sobre, false) THEN COALESCE(p.costo_unidad, 0) ELSE COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_sobre, 0) END
-                WHEN 'Caja' THEN CASE WHEN COALESCE(p.venta_exclusiva_caja, false) THEN COALESCE(p.costo_unidad, 0) ELSE COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_caja, 0) END
-                WHEN 'Solo Sobre' THEN COALESCE(p.costo_unidad, 0)
-                WHEN 'Solo Caja' THEN COALESCE(p.costo_unidad, 0) * COALESCE(NULLIF(p.cantidad_solo_caja, 0), 1)
-                ELSE COALESCE(p.costo_unidad, 0)
-            END)) * dv.cantidad_vendida), 0) AS total_ganancia
+            SELECT COALESCE(SUM(${GANANCIA_LINEA_VENTA_SQL}), 0) AS total_ganancia
             FROM ventas v
             JOIN detalle_venta dv ON v.id = dv.venta_id
             JOIN productos p ON dv.producto_id = p.id
@@ -360,17 +391,16 @@ router.get('/resumen', denyIfAsesor, async (req, res) => {
         `;
 
         const ingresosParams = [...params];
-        const gastosParams = start && end ? [start, end] : [];
-        const inversionParams = start && end ? [start, end] : [];
+        const gastosParams = gastoFecha.params;
+        const inversionParams = entradaFecha.params;
 
         const trasladosQuery = `
             SELECT COALESCE(SUM(ABS(e.cantidad_entrada * e.costo_unidad_entrada)), 0) AS total_traslados
             FROM entradas_stock e
-                        WHERE e.observaciones ILIKE 'TRASLADO%'
-                            AND COALESCE(e.anulado, false) = false ${start && end ? `AND ${ENTRADA_DATE_SQL} BETWEEN $1::date AND $2::date` : ''}
+            WHERE e.observaciones ILIKE 'TRASLADO%'
+              AND COALESCE(e.anulado, false) = false${entradaFecha.sql ? ` AND ${entradaFecha.sql}` : ''}
         `;
-        const trasladosParams = start && end ? [start + ' 00:00:00', end + ' 23:59:59'] : [];
-        const trasladosResult = await db.query(trasladosQuery, trasladosParams);
+        const trasladosResult = await db.query(trasladosQuery, inversionParams);
 
         const [ingresosResult, gastosResult, inversionResult, gananciaResult] = await Promise.all([
             db.query(ingresosQuery, ingresosParams),
@@ -591,7 +621,7 @@ router.get('/traslados-detalle', denyIfAsesor, async (req, res) => {
                 costo_unidad: costo,
                 inversion_total: cantidad * costo,
                 punto_origen: obs.origen || null,
-                punto_destino: obs.destino || null,
+                punto_destino: normalizarDestino(obs.destino || null),
                 observacion: obs.observación || null,
                 anulado: row.anulado || false,
                 motivo_anulacion: row.motivo_anulacion || null,
@@ -619,13 +649,6 @@ router.get('/ventas_por_vendedor', denyIfAsesor, async (req, res) => {
         endDate = endDate || today;
     }
 
-    const normalizeTime = (value) => {
-        if (!value) return null;
-        const trimmed = String(value).trim();
-        if (/^\\d{2}:\\d{2}$/.test(trimmed)) return `${trimmed}:00`;
-        if (/^\\d{2}:\\d{2}:\\d{2}$/.test(trimmed)) return trimmed;
-        return null;
-    };
     horaInicio = normalizeTime(horaInicio);
     horaFin = normalizeTime(horaFin);
 
@@ -671,16 +694,7 @@ router.get('/ventas_por_vendedor', denyIfAsesor, async (req, res) => {
         ),
         ganancia_por_venta AS (
             SELECT dv.venta_id,
-                   SUM(GREATEST(0, (dv.precio_venta - (
-                       CASE dv.tipo_venta
-                           WHEN 'Unidad' THEN COALESCE(p.costo_unidad, 0)
-                           WHEN 'Sobre' THEN COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_sobre, 0)
-                           WHEN 'Caja' THEN COALESCE(p.costo_unidad, 0) * COALESCE(p.unidades_por_caja, 0)
-                           WHEN 'Solo Sobre' THEN COALESCE(p.costo_unidad, 0)
-                           WHEN 'Solo Caja' THEN COALESCE(p.costo_unidad, 0) * COALESCE(NULLIF(p.cantidad_solo_caja, 0), 1)
-                           ELSE COALESCE(p.costo_unidad, 0)
-                       END
-                   )) * dv.cantidad_vendida)) AS ganancia
+                   SUM(${GANANCIA_LINEA_VENTA_SQL}) AS ganancia
             FROM detalle_venta dv
             JOIN productos p ON p.id = dv.producto_id
             WHERE dv.venta_id IN (SELECT id FROM ventas_filtradas)

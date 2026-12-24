@@ -46,14 +46,14 @@ Pruebas ejecutadas solo de lectura (GET/SELECT) contra la API local y SQL direct
 
 ### Hallazgos pendientes
 
-1. `[ ]` **Filtro por hora ignorado en Reportes → Ventas por Vendedor**
+1. `[x]` **Filtro por hora ignorado en Reportes → Ventas por Vendedor** (corregido 2026-12-24, OBS-01)
    - Área: `routes/reportes.js` (`GET /api/reportes/ventas_por_vendedor`), función `normalizeTime`.
    - Evidencia: ventas del 2026-12-16 entre 11:00 y 11:59 → la API devolvió **9 ventas / $42.200** (todo el día) cuando el SQL da **2 ventas / $9.200**.
    - El mismo filtro en `GET /api/historial/ventas_detallado` sí funciona (2 ventas / $9.200).
    - Causa probable: el regex de `normalizeTime` está escrito `/^\\d{2}:\\d{2}$/` (doble barra) y no reconoce `HH:MM`, por lo que el filtro de hora se ignora.
    - Corrección sugerida: usar `/^\d{2}:\d{2}$/` igual que en `routes/historial.js`.
 
-2. `[ ]` **Ganancia distinta entre Ventas por Vendedor y Resumen / Historial**
+2. `[x]` **Ganancia distinta entre Ventas por Vendedor y Resumen / Historial** (corregido 2026-12-24, OBS-02)
    - Área: `routes/reportes.js` (`GET /api/reportes/ventas_por_vendedor`).
    - Evidencia (rango 2026-12-09 a 2026-12-16, ventas activas):
      - Resumen financiero / Historial de Ventas / sumatoria de ganancia diaria: **$498.506,75**.
@@ -68,7 +68,7 @@ Pruebas ejecutadas solo de lectura (GET/SELECT) contra la API local y SQL direct
    - Impacto: en Punto de Venta no se ofrece la opción "Solo Caja" porque exige `cantidad_solo_caja > 0`; el producto no se puede vender.
    - Acción: corregir en Productos el campo "¿Cuántos sobres trae la caja?" del producto 2028 (o ajustar la regla de opciones si se decide otro comportamiento). Solo 1 de los 58 productos exclusivos por caja está en este estado.
 
-4. `[ ]` **Reportes: la etiqueta "Periodo" muestra un día antes (solo visual)**
+4. `[x]` **Reportes: la etiqueta "Periodo" muestra un día antes (solo visual)** (corregido 2026-12-24, OBS-05)
    - Área: `fronted/src/pages/Reportes.js`, `formatDate` aplicado a `filters.startDate` / `filters.endDate`.
    - Evidencia: inputs en `2026-12-01` y `2026-12-16`, pero la pantalla muestra **"Periodo: 30/11/2026 - 15/12/2026"**.
    - Los cálculos sí usan el rango correcto (Ingresos $1.427.400).
@@ -79,7 +79,7 @@ Pruebas ejecutadas solo de lectura (GET/SELECT) contra la API local y SQL direct
 
 - `[ ]` **Ganancia potencial** (`GET /api/reportes/ganancia_potencial`): devuelve $13.591.088, pero hay 24 productos con stock y `precio_unidad < costo_unidad` (probablemente productos exclusivos que no usan `precio_unidad`). El endpoint no se muestra en la interfaz actual.
 - `[ ]` **Redondeo diario:** la suma de `ganancia_diaria` por día da $498.508 frente a $498.506,75 del total exacto; es solo redondeo diario (diferencia $1,25), no un error de datos.
-- `[ ]` **Traslados en endpoints secundarios:** `GET /api/reportes/traslados-detalle` y `GET /api/historial/traslados_detallado` muestran el destino viejo **"c"** en 6 registros, mientras `/api/traslados` y `/api/traslados/estadisticas` ya lo normalizan a **"Conga"**. Esas dos rutas no las usa la interfaz actual.
+- `[x]` **Traslados en endpoints secundarios:** `GET /api/reportes/traslados-detalle` y `GET /api/historial/traslados_detallado` muestran el destino viejo **"c"** en 6 registros, mientras `/api/traslados` y `/api/traslados/estadisticas` ya lo normalizan a **"Conga"**. Esas dos rutas no las usa la interfaz actual. (Corregido 2026-12-24 con `normalizarDestino` en ambos endpoints; OBS-09.)
 - `[ ]` **Venta histórica Solo Caja con costo de la regla anterior:** la venta #100 (producto 2411) tiene `costo_unitario = 17.905` (costo unitario sin multiplicar por sobres/caja). Los reportes que usan el costo guardado muestran ganancia de $7.095; el costo real de la caja según el dato actual del producto sería $35.810 (ganancia negativa). No se modificó el dato histórico.
 
 ### Verificado OK en esta prueba
@@ -288,17 +288,17 @@ Estados: `[ ] pendiente` · `[~] en revisión` · `[x] corregido / verificado` �
 
 | ID | Severidad | Área | Hallazgo | Evidencia / resumen | Estado |
 |---|---|---|---|---|---|
-| OBS-01 | Alta | Reportes | Filtro de hora ignorado en Ventas por Vendedor | 16/12 11:00–11:59 devuelve 9 ventas/$42.200 (todo el día) vs 2 ventas/$9.200 SQL; regex con doble barra en `routes/reportes.js` `normalizeTime` | `[ ]` |
-| OBS-02 | Alta | Reportes | Ganancia distinta en Ventas por Vendedor | $490.797 vs $498.506,75 en Resumen/Historial (-$7.709,75); recalcula con costo actual en vez de `detalle_venta.costo_unitario`; venta #100 Solo Caja explica $7.095 | `[ ]` |
+| OBS-01 | Alta | Reportes | Filtro de hora ignorado en Ventas por Vendedor | 16/12 11:00–11:59 devuelve 9 ventas/$42.200 (todo el día) vs 2 ventas/$9.200 SQL; regex con doble barra en `routes/reportes.js` `normalizeTime` | `[x]` 2026-12-24 |
+| OBS-02 | Alta | Reportes | Ganancia distinta en Ventas por Vendedor | $490.797 vs $498.506,75 en Resumen/Historial (-$7.709,75); recalcula con costo actual en vez de `detalle_venta.costo_unitario`; venta #100 Solo Caja explica $7.095 | `[x]` 2026-12-24 |
 | OBS-03 | Alta (datos) | Productos | Producto exclusivo caja sin sobres por caja | id 2028 / código 7703153028695 con `cantidad_solo_caja = 0`; el POS no ofrece “Solo Caja” y no se puede vender. Además: 6 productos sin ningún modo de venta (ids 767, 780, 781, 798, 801, 806), 8 exclusivos caja con `cantidad_solo_caja = stock_total`, 108 exclusivos sobre con `cantidad_solo_sobre > 1` | `[ ]` |
-| OBS-04 | Media/Alta | Punto de Venta | Búsqueda muestra `$0` y no muestra insignias de exclusivos | `PuntoDeVenta.js` usa `product.solo_sobre/solo_caja` (campos inexistentes en la API) y `precio_unidad`; 169 productos exclusivos y 19 con stock y `precio_unidad = 0` | `[ ]` |
-| OBS-05 | Media | Reportes (UI) | Etiqueta “Periodo” muestra un día antes | Inputs 01/12–16/12/2026, rótulo 30/11–15/12/2026; `formatDate` parsea `YYYY-MM-DD` como UTC y en Bogotá resta un día; los cálculos sí usan el rango correcto | `[ ]` |
+| OBS-04 | Media/Alta | Punto de Venta | Búsqueda muestra `$0` y no muestra insignias de exclusivos | `PuntoDeVenta.js` usa `product.solo_sobre/solo_caja` (campos inexistentes en la API) y `precio_unidad`; 169 productos exclusivos y 19 con stock y `precio_unidad = 0` | `[x]` 2026-12-24 |
+| OBS-05 | Media | Reportes (UI) | Etiqueta “Periodo” muestra un día antes | Inputs 01/12–16/12/2026, rótulo 30/11–15/12/2026; `formatDate` parsea `YYYY-MM-DD` como UTC y en Bogotá resta un día; los cálculos sí usan el rango correcto | `[x]` 2026-12-24 |
 | OBS-06 | Media | Reportes/BD | Riesgo de zona horaria si PostgreSQL no está en America/Bogota | `fecha_venta`/`fecha_entrada` son `timestamp without time zone` y se convierten con `AT TIME ZONE 'America/Bogota'`; en una sesión UTC (p. ej. Supabase) las ventas de la noche podrían caer en otro día. Verificar `SHOW timezone;` en Millo | `[ ]` |
-| OBS-07 | Baja/Media | Productos | Alertas de vencimiento con ventana fija de 7 días | `GET /productos/alertas/vencimientos` ignora `dias_alerta_vencimiento` y limita a 10; el filtro “Por Vencer” sí usa la regla por producto | `[ ]` |
-| OBS-08 | Baja | Reportes/API | `/reportes/resumen` con una sola fecha aplica filtros parciales | Ventas sí filtra; gastos, inversión y traslados solo cuando llegan `startDate` y `endDate` juntas | `[ ]` |
-| OBS-09 | Baja | Traslados/API | Endpoints secundarios muestran destino “c” | `/reportes/traslados-detalle` y `/historial/traslados_detallado` devuelven “c” en 6 traslados viejos; las rutas principales ya normalizan a “Conga”. Sin uso actual en UI | `[ ]` |
+| OBS-07 | Baja/Media | Productos | Alertas de vencimiento con ventana fija de 7 días | `GET /productos/alertas/vencimientos` ignora `dias_alerta_vencimiento` y limita a 10; el filtro “Por Vencer” sí usa la regla por producto | `[x]` 2026-12-24 |
+| OBS-08 | Baja | Reportes/API | `/reportes/resumen` con una sola fecha aplica filtros parciales | Ventas sí filtra; gastos, inversión y traslados solo cuando llegan `startDate` y `endDate` juntas | `[x]` 2026-12-24 |
+| OBS-09 | Baja | Traslados/API | Endpoints secundarios muestran destino “c” | `/reportes/traslados-detalle` y `/historial/traslados_detallado` devuelven “c” en 6 traslados viejos; las rutas principales ya normalizan a “Conga”. Sin uso actual en UI | `[x]` 2026-12-24 |
 | OBS-10 | Media | Rendimiento | Listas grandes sin paginación/virtualización | `/productos` devuelve ~2,8 MB y la tabla renderiza 2.959 filas; Faltantes 611 filas (~584 KB); búsqueda con overlay global “Procesando…” en cada tecleo | `[ ]` |
-| OBS-11 | Baja | Backend/Calidad | Deuda técnica conocida | `db.pool.connect()` fuera de `try` en ventas/entradas/traslados; `PUT /productos/:id` sin verificar `rowCount`; sesiones en memoria; `App.test.js` falla por `react-router/dom`; sin pruebas E2E | `[ ]` |
+| OBS-11 | Baja | Backend/Calidad | Deuda técnica conocida | `db.pool.connect()` fuera de `try` en ventas/entradas/traslados; `PUT /productos/:id` sin verificar `rowCount`; sesiones en memoria; `App.test.js` falla por `react-router/dom`; sin pruebas E2E | `[x]` 2026-12-24 |
 | OBS-12 | Baja | Datos/Reportes | Observaciones menores de cálculos | `ganancia_potencial` $13.591.088 con 24 productos de margen potencial negativo (endpoint no visible en UI); redondeo diario suma $498.508 vs $498.506,75; venta histórica #100 Solo Caja con costo guardado de la regla anterior ($17.905 vs $35.810) | `[ ]` |
 | OBS-13 | Media | UX/Diseño | Marca, navegación y consistencia visual | Login verde cuidado vs Navbar gris “Droguería App”; emojis mezclados con SVG; Navbar sin ruta activa y saturado; solo 9 media queries; vocabulario “Stock Bajo” vs “Faltantes”; formulario de producto largo; `alert/confirm` nativos; accesibilidad y PWA por revisar | `[ ]` |
 
@@ -412,3 +412,37 @@ Frontend: build de `react-scripts` con main JS de ~231 kB gzip y CSS de ~10,3 kB
 | v2 | 2026-12-16 | Sección de mejoras propuestas para el cliente (rápidas, medianas y mayores). |
 | v3 | 2026-12-16 | Auditoría ampliada: doctor técnico, UX/diseño y marketing, con priorización. |
 | v4 | 2026-12-16 | Cierre profesional: resumen ejecutivo, registro consolidado con IDs y severidad, línea base de rendimiento, riesgos/continuidad, roadmap por fases, backlog futuro, criterios de aceptación y changelog. |
+| v5 | 2026-12-24 | Correcciones OBS-01, OBS-02, OBS-04, OBS-05, OBS-07, OBS-08 y OBS-09; deuda acotada OBS-11 y pruebas de `App.test.js`. |
+
+---
+
+## 2026-12-24 — Correcciones de hallazgos (OBS-01/02/04/05/07/08/09) y deuda acotada (OBS-11)
+
+Pruebas en local (`drogueria_app` para escritura/smoke; `drogueria_millo` solo lectura). Sin cambios de esquema ni de datos reales.
+
+### Corregidos
+
+1. `[x]` **OBS-01 — Filtro por hora en Ventas por Vendedor:** `routes/reportes.js` `normalizeTime` usa `/^\d{2}:\d{2}$/` y admite `HH:MM:SS`. Smoke en `drogueria_millo` (2026-12-16 11:00–11:59): **2 ventas / $9.200**, coincide con Historial. Pruebas nuevas en `test/reportes.test.js`.
+2. `[x]` **OBS-02 — Ganancia en Ventas por Vendedor:** se extrajo `GANANCIA_LINEA_VENTA_SQL` compartida con `/resumen`, usando `COALESCE(dv.costo_unitario, CASE ...)` con `unidades_por_caja`, banderas de exclusividad y `unidades_por_sobre`. Smoke rango 2026-12-09 a 2026-12-16: **$498.507** (redondeo de $498.506,75), igual que Resumen; antes $490.797.
+3. `[x]` **OBS-04 — Búsqueda del POS:** `fronted/src/pages/posScannerUtils.js` agrega `obtenerOpcionesVenta`, `obtenerInfoBusquedaProducto` y `calcularConsumoStockCarrito`; los resultados muestran precio real (Unidad/Sobre/Caja o Solo Sobre/Solo Caja), stock disponible e insignias de exclusivos con los campos correctos (`venta_exclusiva_sobre/caja`). El carrito resalta cuando las líneas superan el stock disponible. Pruebas en `posScannerUtils.test.js` y `PuntoDeVenta.test.js`.
+4. `[x]` **OBS-05 — Etiqueta “Periodo” en Reportes:** `formatDate` interpreta `YYYY-MM-DD` como fecha local (año/mes/día) y ya no resta un día en Bogotá. Prueba nueva `fronted/src/pages/Reportes.test.js`.
+5. `[x]` **OBS-07 — Alertas de vencimiento:** `GET /api/productos/alertas/vencimientos` usa `EXPIRING_SOON_SQL_CONDITION` (ventana `dias_alerta_vencimiento` por producto y `stock_total > 0`), sin ventana fija de 7 días ni `LIMIT 10`. Smoke en `drogueria_millo`: devuelve los mismos **22** productos que `?warning=true`; en `drogueria_app` 0 en ambos. Se actualizaron `AGENTS.md` (regla 11) y `docs/REGLA_POR_VENCER.md`.
+6. `[x]` **OBS-08 — Filtros parciales en `/reportes/resumen`:** `buildDateRangeCondition` genera condiciones simétricas para `startDate` y/o `endDate` en ventas, gastos, entradas y traslados. Smoke con solo `startDate=2026-12-16` y solo `endDate=2026-12-15`: sin errores y cifras consistentes con el filtro aplicado.
+7. `[x]` **OBS-09 — Destino “c” en endpoints secundarios:** `routes/reportes.js` y `routes/historial.js` importan `normalizarDestino` de `./traslados`; `/reportes/traslados-detalle` y `/historial/traslados_detallado` devuelven **“Conga”**.
+8. `[x]` **OBS-11 — Deuda acotada:** `PUT /api/productos/:id` verifica `rowCount` y responde 404 si no existe (smoke con id inexistente en `drogueria_app`: 404). `db.pool.connect()` se movió dentro de `try` con liberación/rollback seguros en `routes/ventas.js`, `routes/entradas.js` y `routes/traslados.js`. `App.test.js` vuelve a pasar (mapeo Jest de `react-router/dom` en `fronted/package.json` y `TextEncoder/TextDecoder` en `fronted/src/setupTests.js`).
+
+### Verificación ejecutada
+
+- `node --check` en `routes/reportes.js`, `routes/historial.js`, `routes/productos.js`, `routes/ventas.js`, `routes/entradas.js`, `routes/traslados.js`: OK.
+- Backend `npm test`: **55/55 OK**.
+- Frontend `npm test -- --watchAll=false`: **6 suites / 33 pruebas OK** (incluye `App.test.js`).
+- `fronted npm run build`: OK (solo warnings preexistentes de ESLint).
+- Sin cambios en `.env`, datos reales ni migraciones. Riesgo residual: el endpoint `/alertas/vencimientos` no tiene uso actual en frontend; si se usa, ahora hereda la regla Por Vencer (solo stock > 0).
+
+### Pendientes que siguen abiertos
+
+- `[ ]` **OBS-03 (datos reales):** producto 2028 y productos sin modo de venta / valores heredados; requiere autorización de Arnold.
+- `[ ]` **OBS-06:** verificar `SHOW timezone;` en Millo/Supabase (solo lectura).
+- `[ ]` **OBS-10 y OBS-13:** rendimiento, UX/diseño y renombrado “Stock Bajo” → “Faltantes”; requieren priorización del cliente.
+- `[ ]` **OBS-12:** observaciones menores de cálculos históricos; no se tocaron datos.
+- `[ ]` **Verificación en Millo:** Arnold debe actualizar (`ACTUALIZAR-DESDE-GIT.bat` → `INICIAR-APP.bat` → Ctrl+F5) y probar POS/Reportes/Productos.

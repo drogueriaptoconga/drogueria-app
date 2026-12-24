@@ -115,8 +115,9 @@ router.post('/', requireSellerOrAdmin, async (req, res) => {
         return res.status(400).json({ error: 'El punto de origen y destino no pueden ser iguales' });
     }
 
-    const client = await db.pool.connect();
+    let client;
     try {
+        client = await db.pool.connect();
         await client.query('BEGIN');
 
         const productResult = await client.query(
@@ -125,7 +126,7 @@ router.post('/', requireSellerOrAdmin, async (req, res) => {
         );
 
         if (productResult.rows.length === 0) {
-            await client.query('ROLLBACK');
+            if (client) await client.query('ROLLBACK');
             return res.status(404).json({ error: 'Producto no encontrado' });
         }
 
@@ -133,7 +134,7 @@ router.post('/', requireSellerOrAdmin, async (req, res) => {
         const stockActual = parseInt(producto.stock_total, 10) || 0;
 
         if (stockActual < cantidadNum) {
-            await client.query('ROLLBACK');
+            if (client) await client.query('ROLLBACK');
             return res.status(400).json({
                 error: `Stock insuficiente. Stock actual: ${stockActual} unidades, se requieren ${cantidadNum}.`,
             });
@@ -195,11 +196,11 @@ router.post('/', requireSellerOrAdmin, async (req, res) => {
             traslado: sanitizeTraslado(traslado, req),
         });
     } catch (error) {
-        await client.query('ROLLBACK');
+        if (client) await client.query('ROLLBACK');
         console.error('Error registrando traslado:', error);
         res.status(500).json({ error: 'Error interno del servidor: ' + error.message });
     } finally {
-        client.release();
+        if (client) client.release();
     }
 });
 
@@ -400,8 +401,9 @@ router.patch('/:id/anular', requireAdmin, async (req, res) => {
         return res.status(400).json({ error: 'Se requiere un motivo de anulación.' });
     }
 
-    const client = await db.pool.connect();
+    let client;
     try {
+        client = await db.pool.connect();
         await client.query('BEGIN');
 
         const trasladoResult = await client.query(
@@ -410,19 +412,19 @@ router.patch('/:id/anular', requireAdmin, async (req, res) => {
         );
 
         if (trasladoResult.rows.length === 0) {
-            await client.query('ROLLBACK');
+            if (client) await client.query('ROLLBACK');
             return res.status(404).json({ error: 'Traslado no encontrado.' });
         }
 
         const traslado = trasladoResult.rows[0];
 
         if (!(traslado.observaciones || '').includes('TRASLADO')) {
-            await client.query('ROLLBACK');
+            if (client) await client.query('ROLLBACK');
             return res.status(400).json({ error: 'El registro no es un traslado.' });
         }
 
         if (traslado.anulado) {
-            await client.query('ROLLBACK');
+            if (client) await client.query('ROLLBACK');
             return res.status(400).json({ error: 'El traslado ya fue anulado previamente.' });
         }
 
@@ -445,11 +447,11 @@ router.patch('/:id/anular', requireAdmin, async (req, res) => {
             cantidad_restaurada: cantidadOriginal,
         });
     } catch (error) {
-        await client.query('ROLLBACK');
+        if (client) await client.query('ROLLBACK');
         console.error('Error anulando traslado:', error);
         res.status(500).json({ error: 'Error interno al anular el traslado.' });
     } finally {
-        client.release();
+        if (client) client.release();
     }
 });
 

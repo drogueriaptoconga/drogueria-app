@@ -35,3 +35,103 @@ export function elegirProductoEscaneado(candidatos, termino) {
 
   return null;
 }
+
+/**
+ * Presentaciones que se pueden vender de un producto, con su precio real.
+ * Las exclusivas solo ofrecen Solo Sobre / Solo Caja; las flexibles usan
+ * Unidad / Sobre / Caja (y Solo Sobre / Solo Caja si estan configuradas).
+ */
+export function obtenerOpcionesVenta(product) {
+  const p = product || {};
+  const options = [];
+  const agregar = (tipo, precio) => options.push({ tipo, precio: Number(precio) || 0 });
+  const positivo = (valor) => Number(valor) > 0;
+
+  if (p.venta_exclusiva_sobre || p.venta_exclusiva_caja) {
+    if (p.venta_exclusiva_sobre && positivo(p.precio_solo_sobre) && positivo(p.cantidad_solo_sobre)) {
+      agregar('Solo Sobre', p.precio_solo_sobre);
+    }
+    if (p.venta_exclusiva_caja && positivo(p.precio_solo_caja) && positivo(p.cantidad_solo_caja)) {
+      agregar('Solo Caja', p.precio_solo_caja);
+    }
+    return options;
+  }
+
+  if (positivo(p.precio_unidad)) agregar('Unidad', p.precio_unidad);
+  if (positivo(p.precio_por_sobre) && positivo(p.unidades_por_sobre)) agregar('Sobre', p.precio_por_sobre);
+  if (positivo(p.precio_por_caja) && positivo(p.unidades_por_caja)) agregar('Caja', p.precio_por_caja);
+  if (positivo(p.precio_solo_sobre) && positivo(p.cantidad_solo_sobre)) agregar('Solo Sobre', p.precio_solo_sobre);
+  if (positivo(p.precio_solo_caja) && positivo(p.cantidad_solo_caja)) agregar('Solo Caja', p.precio_solo_caja);
+  return options;
+}
+
+function formatearDinero(valor) {
+  const numero = Number(valor) || 0;
+  return `$${new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 }).format(numero)}`;
+}
+
+/**
+ * Texto e insignias para mostrar un producto en los resultados del POS.
+ * Evita mostrar "$0" en exclusivos y ensena el stock disponible.
+ */
+export function obtenerInfoBusquedaProducto(product) {
+  const p = product || {};
+  const opciones = obtenerOpcionesVenta(p);
+  const badges = [];
+  if (p.venta_exclusiva_sobre) badges.push('Solo Sobre');
+  if (p.venta_exclusiva_caja) badges.push('Solo Caja');
+
+  let priceText = 'Sin presentacion configurada';
+  if (opciones.length === 1) {
+    priceText = formatearDinero(opciones[0].precio);
+  } else if (opciones.length > 1) {
+    priceText = opciones.map((op) => `${op.tipo}: ${formatearDinero(op.precio)}`).join(' / ');
+  }
+
+  return {
+    priceText,
+    badges,
+    stock: Math.max(0, Number(p.stock_total) || 0),
+  };
+}
+
+/**
+ * Unidades (sobres/unidades) de stock que consume una linea del carrito.
+ */
+export function calcularUnidadesStock(item) {
+  const cantidad = Number(item?.cantidad_vendida) || 0;
+  switch (item?.tipo_venta) {
+    case 'Unidad':
+    case 'Solo Sobre':
+      return cantidad;
+    case 'Sobre':
+      return cantidad * (Number(item.unidades_por_sobre) || 0);
+    case 'Caja':
+      return cantidad * (Number(item.unidades_por_caja) || 0);
+    case 'Solo Caja':
+      return cantidad * (Number(item.cantidad_solo_caja) || 0);
+    default:
+      return cantidad;
+  }
+}
+
+/**
+ * Suma el consumo de stock por producto en todo el carrito para avisar
+ * cuando se intenta vender mas de lo disponible.
+ */
+export function calcularConsumoStockCarrito(cart) {
+  const consumo = {};
+  (Array.isArray(cart) ? cart : []).forEach((item) => {
+    if (!item || item.id === undefined || item.id === null) return;
+    const key = String(item.id);
+    if (!consumo[key]) {
+      consumo[key] = {
+        productoId: item.id,
+        requeridas: 0,
+        stock: Math.max(0, Number(item.stock_total) || 0),
+      };
+    }
+    consumo[key].requeridas += calcularUnidadesStock(item);
+  });
+  return consumo;
+}

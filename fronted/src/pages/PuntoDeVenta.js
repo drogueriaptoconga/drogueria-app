@@ -2,7 +2,7 @@ import API_BASE from '../api';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import axios from 'axios';
 import useSearchRefocus from './useSearchRefocus';
-import { elegirProductoEscaneado, normalizarTerminoEscaneo } from './posScannerUtils';
+import { elegirProductoEscaneado, normalizarTerminoEscaneo, obtenerOpcionesVenta, obtenerInfoBusquedaProducto, calcularConsumoStockCarrito } from './posScannerUtils';
 import './PuntoDeVenta.css';
 
 const PuntoDeVenta = () => {
@@ -154,6 +154,12 @@ const PuntoDeVenta = () => {
         setSearchResults([]);
 
         const availableOptions = getAvailableTipoVentaOptions(product);
+
+        if (availableOptions.length === 0) {
+            showMessage('Este producto no tiene una presentación de venta configurada.', 'error');
+            enfocarBuscador();
+            return;
+        }
 
         const currentCart = cartRef.current;
         const usedOptions = currentCart
@@ -486,41 +492,11 @@ const PuntoDeVenta = () => {
     const vuelto = montoPagado && parseFloat(montoPagado) > montoTotal ? parseFloat(montoPagado) - montoTotal : 0;
 
     // Función para determinar las opciones de tipo de venta disponibles
-    const getAvailableTipoVentaOptions = (product) => {
-        const options = [];
+    const getAvailableTipoVentaOptions = (product) => (
+        obtenerOpcionesVenta(product).map((opcion) => opcion.tipo)
+    );
 
-        if (product.venta_exclusiva_sobre || product.venta_exclusiva_caja) {
-            if (product.venta_exclusiva_sobre && product.precio_solo_sobre > 0 && product.cantidad_solo_sobre > 0) {
-                options.push('Solo Sobre');
-            }
-            if (product.venta_exclusiva_caja && product.precio_solo_caja > 0 && product.cantidad_solo_caja > 0) {
-                options.push('Solo Caja');
-            }
-            return options;
-        }
-        
-        if (product.precio_unidad && product.precio_unidad > 0) {
-            options.push('Unidad');
-        }
-        
-        if (product.precio_por_sobre && product.precio_por_sobre > 0 && product.unidades_por_sobre && product.unidades_por_sobre > 0) {
-            options.push('Sobre');
-        }
-        
-        if (product.precio_por_caja && product.precio_por_caja > 0 && product.unidades_por_caja && product.unidades_por_caja > 0) {
-            options.push('Caja');
-        }
-        
-        if (product.precio_solo_sobre && product.precio_solo_sobre > 0 && product.cantidad_solo_sobre && product.cantidad_solo_sobre > 0) {
-            options.push('Solo Sobre');
-        }
-        
-        if (product.precio_solo_caja && product.precio_solo_caja > 0 && product.cantidad_solo_caja && product.cantidad_solo_caja > 0) {
-            options.push('Solo Caja');
-        }
-        
-        return options;
-    };
+    const consumoStock = calcularConsumoStockCarrito(cart);
 
     return (
         <div className="pv-container">
@@ -554,17 +530,25 @@ const PuntoDeVenta = () => {
                     {searchResults.length > 0 && (
                         <div className="search-results-overlay" ref={searchResultsRef}>
                             <div className="search-results-list">
-                                {searchResults.map(product => (
-                                    <div
-                                        key={product.id}
-                                        className="search-result-item"
-                                        onClick={() => addToCart(product)}
-                                    >
-                                        <span>{product.nombre} - ${product.precio_unidad}</span>
-                                        {product.solo_sobre && <span className="badge-solo">Solo Sobre</span>}
-                                        {product.solo_caja && <span className="badge-solo">Solo Caja</span>}
-                                    </div>
-                                ))}
+                                {searchResults.map(product => {
+                                    const info = obtenerInfoBusquedaProducto(product);
+                                    return (
+                                        <div
+                                            key={product.id}
+                                            className="search-result-item"
+                                            onClick={() => addToCart(product)}
+                                        >
+                                            <span className="search-result-name">{product.nombre}</span>
+                                            <span className="search-result-price">{info.priceText}</span>
+                                            <span className={info.stock > 0 ? 'stock-badge' : 'stock-badge stock-empty'}>
+                                                Stock: {info.stock}
+                                            </span>
+                                            {info.badges.map(badge => (
+                                                <span key={badge} className="badge-solo">{badge}</span>
+                                            ))}
+                                        </div>
+                                    );
+                                })}
                             </div>
                         </div>
                     )}
@@ -588,11 +572,13 @@ const PuntoDeVenta = () => {
                                 <tbody>
                                     {cart.map((item, index) => {
                                         const availableOptions = getAvailableTipoVentaOptions(item);
+                                        const consumo = consumoStock[String(item.id)];
+                                        const excedeStock = Boolean(consumo && consumo.requeridas > consumo.stock);
                                         
                                         return (
                                             <tr 
                                                 key={item.cartItemId || item.id}
-                                                className={index === activeCartItemIndex ? 'selected-row' : ''}
+                                                className={[index === activeCartItemIndex ? 'selected-row' : '', excedeStock ? 'cart-row-over-stock' : ''].filter(Boolean).join(' ')}
                                                 onClick={() => setActiveCartItemIndex(index)}
                                             >
                                                 <td>
@@ -600,6 +586,11 @@ const PuntoDeVenta = () => {
                                                     {item.tipo_venta === 'Solo Caja' && item.cantidad_solo_caja > 0 && (
                                                         <div className="cart-item-hint">
                                                             1 caja = {item.cantidad_solo_caja} sobres
+                                                        </div>
+                                                    )}
+                                                    {excedeStock && (
+                                                        <div className="cart-stock-warning">
+                                                            Excede el stock disponible ({consumo.stock}).
                                                         </div>
                                                     )}
                                                 </td>

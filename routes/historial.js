@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const db = require('../db');
 const { denyIfAsesor } = require('../middleware/roles');
+const { normalizarDestino } = require('./traslados');
 
 function getBusinessDate() {
     return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota' }).format(new Date());
@@ -309,7 +310,7 @@ router.get('/traslados_detallado', denyIfAsesor, async (req, res) => {
                 costo_unidad: costoUnit,
                 valor_traslado: cantidad * costoUnit,
                 punto_origen: obs.origen || null,
-                punto_destino: obs.destino || null,
+                punto_destino: normalizarDestino(obs.destino || null),
                 observacion: obs.observación || null,
                 anulado: row.anulado || false,
                 motivo_anulacion: row.motivo_anulacion,
