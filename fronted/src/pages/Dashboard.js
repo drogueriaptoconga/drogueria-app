@@ -1,6 +1,6 @@
 import API_BASE from '../api';
 // src/pages/Dashboard.js
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import './Dashboard.css';
@@ -38,7 +38,7 @@ const formatPercent = (value) => {
     return `${numero.toLocaleString('es-CO', { maximumFractionDigits: 2 })}%`;
 };
 
-const Dashboard = () => {
+const Dashboard = ({ refreshIntervalMs = 10000 }) => {
     const today = new Date();
     const todayValue = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
     const [selectedDate, setSelectedDate] = useState(todayValue);
@@ -61,66 +61,99 @@ const Dashboard = () => {
     });
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+    const [lastUpdated, setLastUpdated] = useState(null);
+    const requestSeqRef = useRef(0);
+    const inFlightRef = useRef(false);
 
     const currentUser = getCurrentUser();
 
-    useEffect(() => {
-        const fetchData = async () => {
+    const fetchData = useCallback(async ({ silent = false } = {}) => {
+        if (silent && inFlightRef.current) return;
+        const seq = ++requestSeqRef.current;
+        inFlightRef.current = true;
+        if (!silent) {
             setLoading(true);
             setError(null);
-            const headers = getAuthHeaders();
-            const params = {
-                fecha: selectedDate,
-                ...(selectedPaymentMethod ? { metodo_pago: selectedPaymentMethod } : {})
-            };
-            const { startDate: mesInicio, endDate: mesFin } = getMonthRange(selectedDate);
-
-            const [ventasRes, gananciaRes, semanaRes, promedioRes, resumenRes] = await Promise.allSettled([
-                axios.get(`${API_BASE}/api/reportes/ventas_diarias`, { params, headers }),
-                axios.get(`${API_BASE}/api/reportes/ganancia_diaria`, { params, headers }),
-                axios.get(`${API_BASE}/api/reportes/ventas_semana`, { params: { fecha: selectedDate }, headers }),
-                axios.get(`${API_BASE}/api/reportes/promedio_mensual`, { params: { fecha: selectedDate }, headers }),
-                axios.get(`${API_BASE}/api/reportes/resumen`, {
-                    params: { startDate: mesInicio, endDate: mesFin },
-                    headers
-                })
-            ]);
-
-            const ventasData = ventasRes.status === 'fulfilled' ? (ventasRes.value.data || {}) : {};
-            const gananciaData = gananciaRes.status === 'fulfilled' ? (gananciaRes.value.data || {}) : {};
-            const semanaData = semanaRes.status === 'fulfilled' ? (semanaRes.value.data || []) : [];
-            const promedioData = promedioRes.status === 'fulfilled' ? (promedioRes.value.data || {}) : {};
-            const resumenData = resumenRes.status === 'fulfilled' ? (resumenRes.value.data || {}) : {};
-
-            setDashboardData((prev) => ({
-                ...prev,
-                ventasDelDia: parseFloat(ventasData.ventas_diarias) || 0,
-                ventasEfectivo: parseFloat(ventasData.ventas_efectivo) || 0,
-                ventasTransferencia: parseFloat(ventasData.ventas_transferencia) || 0,
-                ventasMixto: parseFloat(ventasData.ventas_mixto) || 0,
-                porcentajeTransferencia: parseFloat(ventasData.porcentaje_transferencia) || 0,
-                ventasMes: parseFloat(resumenData.totalIngresos) || 0,
-                promedioMensual: parseFloat(promedioData.promedio_mensual) || 0,
-                promedioDiaConVenta: parseFloat(promedioData.promedio_dia_con_venta) || 0,
-                gastosDiarios: parseFloat(gananciaData.gastos_diarios) || 0,
-                gananciaNetaDiaria: parseFloat(gananciaData.ganancia_neta_diaria) || 0,
-                gananciaMensual: parseFloat(resumenData.gananciaNeta) || 0,
-                porcentajeGananciaMensual: parseFloat(resumenData.porcentajeGananciaNeta) || 0,
-                capitalInvertido: parseFloat(resumenData.totalCapitalInvertido) || 0,
-                ventasSemana: Array.isArray(semanaData) ? semanaData : []
-            }));
-
-            const failed = [ventasRes, gananciaRes, semanaRes, promedioRes, resumenRes].filter((r) => r.status === 'rejected');
-            if (failed.length > 0) {
-                console.error('Errores al cargar datos del dashboard:', failed.map((r) => r.reason?.message || r.reason));
-                if (failed.length === 5) {
-                    setError('Error al cargar datos del dashboard. Por favor, intente de nuevo.');
-                }
-            }
-            setLoading(false);
+        }
+        const headers = getAuthHeaders();
+        const params = {
+            fecha: selectedDate,
+            ...(selectedPaymentMethod ? { metodo_pago: selectedPaymentMethod } : {})
         };
-        fetchData();
+        const { startDate: mesInicio, endDate: mesFin } = getMonthRange(selectedDate);
+
+        const [ventasRes, gananciaRes, semanaRes, promedioRes, resumenRes] = await Promise.allSettled([
+            axios.get(`${API_BASE}/api/reportes/ventas_diarias`, { params, headers }),
+            axios.get(`${API_BASE}/api/reportes/ganancia_diaria`, { params, headers }),
+            axios.get(`${API_BASE}/api/reportes/ventas_semana`, { params: { fecha: selectedDate }, headers }),
+            axios.get(`${API_BASE}/api/reportes/promedio_mensual`, { params: { fecha: selectedDate }, headers }),
+            axios.get(`${API_BASE}/api/reportes/resumen`, {
+                params: { startDate: mesInicio, endDate: mesFin },
+                headers
+            })
+        ]);
+
+        if (seq !== requestSeqRef.current) return;
+
+        const failed = [ventasRes, gananciaRes, semanaRes, promedioRes, resumenRes].filter((r) => r.status === 'rejected');
+        if (failed.length > 0) {
+            console.error('Errores al cargar datos del dashboard:', failed.map((r) => r.reason?.message || r.reason));
+        }
+        if (failed.length === 5) {
+            if (!silent) {
+                setError('Error al cargar datos del dashboard. Por favor, intente de nuevo.');
+                setLoading(false);
+            }
+            inFlightRef.current = false;
+            return;
+        }
+
+        const ventasData = ventasRes.status === 'fulfilled' ? (ventasRes.value.data || {}) : null;
+        const gananciaData = gananciaRes.status === 'fulfilled' ? (gananciaRes.value.data || {}) : null;
+        const semanaData = semanaRes.status === 'fulfilled' ? (semanaRes.value.data || []) : null;
+        const promedioData = promedioRes.status === 'fulfilled' ? (promedioRes.value.data || {}) : null;
+        const resumenData = resumenRes.status === 'fulfilled' ? (resumenRes.value.data || {}) : null;
+
+        setDashboardData((prev) => ({
+            ...prev,
+            ventasDelDia: ventasData ? (parseFloat(ventasData.ventas_diarias) || 0) : prev.ventasDelDia,
+            ventasEfectivo: ventasData ? (parseFloat(ventasData.ventas_efectivo) || 0) : prev.ventasEfectivo,
+            ventasTransferencia: ventasData ? (parseFloat(ventasData.ventas_transferencia) || 0) : prev.ventasTransferencia,
+            ventasMixto: ventasData ? (parseFloat(ventasData.ventas_mixto) || 0) : prev.ventasMixto,
+            porcentajeTransferencia: ventasData ? (parseFloat(ventasData.porcentaje_transferencia) || 0) : prev.porcentajeTransferencia,
+            ventasMes: resumenData ? (parseFloat(resumenData.totalIngresos) || 0) : prev.ventasMes,
+            promedioMensual: promedioData ? (parseFloat(promedioData.promedio_mensual) || 0) : prev.promedioMensual,
+            promedioDiaConVenta: promedioData ? (parseFloat(promedioData.promedio_dia_con_venta) || 0) : prev.promedioDiaConVenta,
+            gastosDiarios: gananciaData ? (parseFloat(gananciaData.gastos_diarios) || 0) : prev.gastosDiarios,
+            gananciaNetaDiaria: gananciaData ? (parseFloat(gananciaData.ganancia_neta_diaria) || 0) : prev.gananciaNetaDiaria,
+            gananciaMensual: resumenData ? (parseFloat(resumenData.gananciaNeta) || 0) : prev.gananciaMensual,
+            porcentajeGananciaMensual: resumenData ? (parseFloat(resumenData.porcentajeGananciaNeta) || 0) : prev.porcentajeGananciaMensual,
+            capitalInvertido: resumenData ? (parseFloat(resumenData.totalCapitalInvertido) || 0) : prev.capitalInvertido,
+            ventasSemana: semanaData ? (Array.isArray(semanaData) ? semanaData : []) : prev.ventasSemana
+        }));
+
+        setLastUpdated(new Date());
+        if (!silent) setLoading(false);
+        inFlightRef.current = false;
     }, [selectedDate, selectedPaymentMethod]);
+
+    useEffect(() => {
+        fetchData({ silent: false });
+    }, [fetchData]);
+
+    useEffect(() => {
+        const refrescarSiVisible = () => {
+            if (document.visibilityState === 'visible') {
+                fetchData({ silent: true });
+            }
+        };
+        const timer = setInterval(refrescarSiVisible, refreshIntervalMs);
+        document.addEventListener('visibilitychange', refrescarSiVisible);
+        return () => {
+            clearInterval(timer);
+            document.removeEventListener('visibilitychange', refrescarSiVisible);
+        };
+    }, [fetchData, refreshIntervalMs]);
 
     if ((currentUser.role || '').toLowerCase() === 'asesor') {
         return (
@@ -152,6 +185,9 @@ const Dashboard = () => {
                         <option value="Mixto">Mixto</option>
                     </select>
                 </label>
+                <span className="dashboard-updated" data-testid="dashboard-updated">
+                    {lastUpdated ? `Actualizado ${lastUpdated.toLocaleTimeString('es-CO')}` : ''}
+                </span>
             </div>
             
             <div className="kpi-grid">

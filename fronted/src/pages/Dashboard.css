@@ -72,6 +72,13 @@
     padding: 8px 10px;
 }
 
+.dashboard-updated {
+    margin-left: auto;
+    align-self: center;
+    color: #607d8b;
+    font-size: 0.9rem;
+}
+
 @media (max-width: 640px) {
     .dashboard-filters {
         align-items: stretch;
