@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const db = require('../db');
 const { requireAdmin } = require('../middleware/roles');
+const { normalizarPagoEntrada, entradasTieneMedioPago } = require('../utils/entradasPago');
 router.use(requireAdmin);
 
 // Helper para calcular margen
@@ -124,7 +125,10 @@ router.post('/', async (req, res) => {
         precio_solo_sobre_entrada,
         precio_solo_caja_entrada,
         fecha_vencimiento,
-        usuario_id
+        usuario_id,
+        medio_pago,
+        monto_efectivo,
+        monto_nequi
     } = req.body;
     const auditUserId = req.user.id;
 
@@ -172,6 +176,17 @@ router.post('/', async (req, res) => {
         if (!Number.isFinite(nuevoCosto) || nuevoCosto <= 0) {
             if (client) await client.query('ROLLBACK');
             return res.status(400).json({ error: 'El costo de compra debe ser un número válido mayor a 0' });
+        }
+
+        let pagoCompra;
+        try {
+            pagoCompra = normalizarPagoEntrada(
+                { medio_pago, monto_efectivo, monto_nequi },
+                cantidadNueva * nuevoCosto
+            );
+        } catch (error) {
+            await client.query('ROLLBACK');
+            return res.status(400).json({ error: error.message });
         }
 
         // 2. Obtener información actual del producto con bloqueo de fila
@@ -263,24 +278,40 @@ router.post('/', async (req, res) => {
 
         // Nota: algunas bases de datos pueden no tener la columna `fecha_vencimiento` en `entradas_stock`.
         // Para evitar errores en esquemas antiguos, no almacenamos `fecha_vencimiento` aquí.
-        const entradaQuery = siguienteId
-            ? `
-                INSERT INTO entradas_stock 
-                (id, producto_id, cantidad_entrada, fecha_entrada, costo_unidad_entrada, usuario_id, costo_anterior, costo_nuevo) 
-                VALUES ($1, $2, $3, NOW(), $4, $5, $6, $7)
-                RETURNING id
-            `
-            : `
-                INSERT INTO entradas_stock 
-                (producto_id, cantidad_entrada, fecha_entrada, costo_unidad_entrada, usuario_id, costo_anterior, costo_nuevo) 
-                VALUES ($1, $2, NOW(), $3, $4, $5, $6)
-                RETURNING id
-            `;
+        const conMedioPago = await entradasTieneMedioPago(client);
+        const columnas = [];
+        const marcadores = [];
+        const valores = [];
+        const agregar = (columna, valor, usarAhora = false) => {
+            columnas.push(columna);
+            if (usarAhora) {
+                marcadores.push('NOW()');
+            } else {
+                valores.push(valor);
+                marcadores.push(`$${valores.length}`);
+            }
+        };
 
-        // Usar valores normalizados (números) en los parámetros
-        const entradaParams = siguienteId
-            ? [siguienteId, productoIdNum, cantidadNueva, nuevoCosto, auditUserId, costoAnterior, costoPromedioFinal]
-            : [productoIdNum, cantidadNueva, nuevoCosto, auditUserId, costoAnterior, costoPromedioFinal];
+        if (siguienteId) agregar('id', siguienteId);
+        agregar('producto_id', productoIdNum);
+        agregar('cantidad_entrada', cantidadNueva);
+        agregar('fecha_entrada', null, true);
+        agregar('costo_unidad_entrada', nuevoCosto);
+        agregar('usuario_id', auditUserId);
+        agregar('costo_anterior', costoAnterior);
+        agregar('costo_nuevo', costoPromedioFinal);
+        if (conMedioPago) {
+            agregar('medio_pago', pagoCompra.medio_pago);
+            agregar('monto_efectivo', pagoCompra.monto_efectivo);
+            agregar('monto_nequi', pagoCompra.monto_nequi);
+        }
+
+        const entradaQuery = `
+            INSERT INTO entradas_stock (${columnas.join(', ')})
+            VALUES (${marcadores.join(', ')})
+            RETURNING id
+        `;
+        const entradaParams = valores;
 
         // Log de depuración para identificar errores en caso de fallo
         if (process.env.NODE_ENV !== 'production') {

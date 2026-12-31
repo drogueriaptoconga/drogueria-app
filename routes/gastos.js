@@ -5,6 +5,7 @@ const router = express.Router();
 const db = require('../db');
 const { requireAdmin, requireSellerOrAdmin } = require('../middleware/roles');
 const { verifyPassword } = require('../utils/passwords');
+const { entradasTieneMedioPago } = require('../utils/entradasPago');
 
 const MEDIOS_VALIDOS = ['Efectivo', 'Nequi'];
 
@@ -80,11 +81,33 @@ function normalizarGasto(body) {
 }
 
 async function obtenerSaldos(client = db) {
+    const conMedioPago = await entradasTieneMedioPago(client);
+    const comprasJoin = conMedioPago
+        ? `LEFT JOIN (
+             SELECT 'Efectivo' AS medio, SUM(COALESCE(monto_efectivo, 0))::numeric(12,2) AS total_compras
+             FROM entradas_stock
+             WHERE COALESCE(anulado, false) = false
+               AND cantidad_entrada > 0
+               AND (observaciones IS NULL OR observaciones NOT ILIKE 'TRASLADO%')
+             UNION ALL
+             SELECT 'Nequi' AS medio, SUM(COALESCE(monto_nequi, 0))::numeric(12,2) AS total_compras
+             FROM entradas_stock
+             WHERE COALESCE(anulado, false) = false
+               AND cantidad_entrada > 0
+               AND (observaciones IS NULL OR observaciones NOT ILIKE 'TRASLADO%')
+           ) c ON c.medio = s.medio`
+        : '';
+
     const { rows } = await client.query(
         `SELECT s.medio,
                 COALESCE(s.saldo_inicial, 0)::numeric(12,2) AS saldo_inicial,
+                COALESCE(v.total_ventas, 0)::numeric(12,2) AS total_ventas,
+                ${conMedioPago ? 'COALESCE(c.total_compras, 0)' : '0'}::numeric(12,2) AS total_compras,
                 COALESCE(g.total_gastos, 0)::numeric(12,2) AS total_gastos,
-                (COALESCE(s.saldo_inicial, 0) - COALESCE(g.total_gastos, 0))::numeric(12,2) AS saldo_actual,
+                (COALESCE(s.saldo_inicial, 0)
+                 + COALESCE(v.total_ventas, 0)
+                 - ${conMedioPago ? 'COALESCE(c.total_compras, 0)' : '0'}
+                 - COALESCE(g.total_gastos, 0))::numeric(12,2) AS saldo_actual,
                 s.actualizado_en
          FROM saldos_medios_pago s
          LEFT JOIN (
@@ -100,6 +123,18 @@ async function obtenerSaldos(client = db) {
             ) gastos_por_medio
             GROUP BY medio
          ) g ON g.medio = s.medio
+         LEFT JOIN (
+            SELECT 'Efectivo' AS medio,
+                   SUM(COALESCE(monto_efectivo, CASE WHEN metodo_pago = 'Efectivo' THEN monto_total ELSE 0 END))::numeric(12,2) AS total_ventas
+            FROM ventas
+            WHERE COALESCE(anulado, false) = false
+            UNION ALL
+            SELECT 'Nequi' AS medio,
+                   SUM(COALESCE(monto_transferencia, CASE WHEN metodo_pago = 'Transferencia' THEN monto_total ELSE 0 END))::numeric(12,2) AS total_ventas
+            FROM ventas
+            WHERE COALESCE(anulado, false) = false
+         ) v ON v.medio = s.medio
+         ${comprasJoin}
          ORDER BY CASE WHEN s.medio = 'Efectivo' THEN 0 ELSE 1 END, s.medio`
     );
     return rows;
@@ -265,3 +300,4 @@ router.delete('/:id', requireSellerOrAdmin, async (req, res) => {
 
 module.exports = router;
 module.exports.normalizarGasto = normalizarGasto;
+module.exports.obtenerSaldos = obtenerSaldos;

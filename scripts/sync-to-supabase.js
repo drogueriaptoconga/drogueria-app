@@ -9,7 +9,15 @@ const { Client, types } = require('pg');
 types.setTypeParser(1114, (value) => value);
 types.setTypeParser(1082, (value) => value);
 
-const TABLES = ['usuarios', 'productos', 'ventas', 'detalle_venta', 'entradas_stock', 'gastos'];
+const TABLES = [
+    'usuarios',
+    'productos',
+    'ventas',
+    'detalle_venta',
+    'entradas_stock',
+    'gastos',
+    'saldos_medios_pago',
+];
 const REQUIRED_TARGET_TABLES = [...TABLES, 'sync_control'];
 const BATCH_SIZE = 500;
 
@@ -273,6 +281,7 @@ async function main() {
                     "${TARGET_SCHEMA}".entradas_stock,
                     "${TARGET_SCHEMA}".gastos,
                     "${TARGET_SCHEMA}".productos,
+                    "${TARGET_SCHEMA}".saldos_medios_pago,
                     "${TARGET_SCHEMA}".ventas,
                     "${TARGET_SCHEMA}".usuarios
                  RESTART IDENTITY CASCADE`
@@ -350,6 +359,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+    TABLES,
     buildLocalConfig,
     buildInsert,
     createConnectedClient,

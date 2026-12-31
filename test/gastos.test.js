@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { normalizarGasto } = require('../routes/gastos');
+const { normalizarGasto, obtenerSaldos } = require('../routes/gastos');
+const { resetEntradasPagoCache } = require('../utils/entradasPago');
 
 test('normaliza gasto de Efectivo con su desglose completo', () => {
     assert.deepEqual(
@@ -62,4 +63,32 @@ test('rechaza concepto vacío, monto inválido o medio no permitido', () => {
     assert.throws(() => normalizarGasto({ concepto: '  ', monto: 1000, medio_pago: 'Efectivo' }), /concepto es obligatorio/);
     assert.throws(() => normalizarGasto({ concepto: 'X', monto: 0, medio_pago: 'Efectivo' }), /monto debe ser un número mayor a cero/);
     assert.throws(() => normalizarGasto({ concepto: 'X', monto: 1000, medio_pago: 'Tarjeta' }), /Efectivo, Nequi o Mixto/);
+});
+
+test('obtenerSaldos suma ventas y resta compras y gastos por medio', async () => {
+    resetEntradasPagoCache();
+    const consultas = [];
+    const fila = {
+        medio: 'Efectivo',
+        saldo_inicial: '100000.00',
+        total_ventas: '50000.00',
+        total_compras: '30000.00',
+        total_gastos: '10000.00',
+        saldo_actual: '110000.00',
+    };
+    const clienteFalso = {
+        query: async (sql) => {
+            consultas.push(sql);
+            if (sql.includes('information_schema.columns')) return { rowCount: 1 };
+            return { rows: [fila] };
+        },
+    };
+
+    const saldos = await obtenerSaldos(clienteFalso);
+    assert.deepEqual(saldos, [fila]);
+    const sqlPrincipal = consultas[consultas.length - 1];
+    assert.match(sqlPrincipal, /\+ COALESCE\(v\.total_ventas, 0\)/);
+    assert.match(sqlPrincipal, /- COALESCE\(c\.total_compras, 0\)/);
+    assert.match(sqlPrincipal, /- COALESCE\(g\.total_gastos, 0\)/);
+    assert.match(sqlPrincipal, /observaciones NOT ILIKE 'TRASLADO%'/);
 });

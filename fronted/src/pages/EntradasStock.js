@@ -16,7 +16,10 @@ const EntradasStock = () => {
         precio_por_caja_entrada: '',
         precio_solo_sobre_entrada: '',
         precio_solo_caja_entrada: '',
-        fecha_vencimiento: ''
+        fecha_vencimiento: '',
+        medio_pago: 'Efectivo',
+        pago_efectivo: '',
+        pago_nequi: ''
     });
     const [margenes, setMargenes] = useState({
         unidad: 0,
@@ -126,7 +129,10 @@ const EntradasStock = () => {
             precio_por_caja_entrada: product.precio_por_caja || '',
             precio_solo_sobre_entrada: product.precio_solo_sobre || '',
             precio_solo_caja_entrada: product.precio_solo_caja || '',
-            fecha_vencimiento: product.fecha_vencimiento ? product.fecha_vencimiento.substring(0, 10) : ''
+            fecha_vencimiento: product.fecha_vencimiento ? product.fecha_vencimiento.substring(0, 10) : '',
+            medio_pago: 'Efectivo',
+            pago_efectivo: '',
+            pago_nequi: ''
         });
         
         // Calcular márgenes iniciales
@@ -267,7 +273,9 @@ const EntradasStock = () => {
         setForm(prev => {
             const newForm = {
                 ...prev,
-                [name]: name === 'fecha_vencimiento' ? value : cleanedValue
+                [name]: ['fecha_vencimiento', 'medio_pago'].includes(name) || name.startsWith('pago_')
+                    ? value
+                    : cleanedValue
             };
             
             // Recalcular márgenes cuando cambian costos o precios
@@ -337,6 +345,26 @@ const EntradasStock = () => {
             return;
         }
 
+        const totalCompra = Math.round(cantidadValue * costoValue * 100) / 100;
+        const medioPago = form.medio_pago || 'Efectivo';
+        let pagoCompra = { medio_pago: medioPago };
+
+        if (medioPago === 'Mixto') {
+            const pagoEfectivo = Math.round(Number(form.pago_efectivo) * 100) / 100;
+            const pagoNequi = Math.round(Number(form.pago_nequi) * 100) / 100;
+            if (!Number.isFinite(pagoEfectivo) || pagoEfectivo <= 0 || !Number.isFinite(pagoNequi) || pagoNequi <= 0) {
+                setMensaje({ tipo: 'error', texto: 'En una compra mixta, escribe un monto mayor a cero en Efectivo y en Nequi.' });
+                setIsLoading(false);
+                return;
+            }
+            if (Math.abs(pagoEfectivo + pagoNequi - totalCompra) > 0.01) {
+                setMensaje({ tipo: 'error', texto: `La suma de Efectivo y Nequi debe igualar el total de la compra (${formatCurrency(totalCompra)}).` });
+                setIsLoading(false);
+                return;
+            }
+            pagoCompra = { medio_pago: 'Mixto', monto_efectivo: pagoEfectivo, monto_nequi: pagoNequi };
+        }
+
         try {
             const entradaData = {
                 producto_id: selectedProduct.id,
@@ -347,7 +375,8 @@ const EntradasStock = () => {
                 precio_por_caja_entrada: form.precio_por_caja_entrada || null,
                 precio_solo_sobre_entrada: form.precio_solo_sobre_entrada || null,
                 precio_solo_caja_entrada: form.precio_solo_caja_entrada || null,
-                fecha_vencimiento: form.fecha_vencimiento || null
+                fecha_vencimiento: form.fecha_vencimiento || null,
+                ...pagoCompra
             };
 
             const response = await axios.post(`${API_BASE}/api/entradas`, entradaData);
@@ -368,7 +397,10 @@ const EntradasStock = () => {
                 precio_por_caja_entrada: '',
                 precio_solo_sobre_entrada: '',
                 precio_solo_caja_entrada: '',
-                fecha_vencimiento: ''
+                fecha_vencimiento: '',
+                medio_pago: 'Efectivo',
+                pago_efectivo: '',
+                pago_nequi: ''
             });
             setMargenes({ unidad: 0, sobre: 0, caja: 0, solo_sobre: 0, solo_caja: 0 });
 
@@ -816,6 +848,56 @@ const EntradasStock = () => {
                                     />
                                     <small className="help-text">
                                         Opcional, agrega la fecha de vencimiento del lote entrante.
+                                    </small>
+                                </div>
+
+                                <div className="form-group">
+                                    <label>¿Cómo se pagó esta compra?</label>
+                                    <div className="medio-pago-options">
+                                        {['Efectivo', 'Nequi', 'Mixto'].map((medio) => (
+                                            <label key={medio} className={`medio-option ${form.medio_pago === medio ? 'selected' : ''}`}>
+                                                <input
+                                                    type="radio"
+                                                    name="medio_pago"
+                                                    value={medio}
+                                                    checked={form.medio_pago === medio}
+                                                    onChange={handleChange}
+                                                />
+                                                {medio === 'Mixto' ? 'Mixto (Efectivo + Nequi)' : medio}
+                                            </label>
+                                        ))}
+                                    </div>
+                                    {form.medio_pago === 'Mixto' && (
+                                        <>
+                                            <label className="pago-parte-label">Parte en Efectivo:</label>
+                                            <input
+                                                type="number"
+                                                step="0.01"
+                                                min="0.01"
+                                                name="pago_efectivo"
+                                                value={form.pago_efectivo}
+                                                onChange={handleChange}
+                                                placeholder="0"
+                                                required
+                                            />
+                                            <label className="pago-parte-label">Parte en Nequi:</label>
+                                            <input
+                                                type="number"
+                                                step="0.01"
+                                                min="0.01"
+                                                name="pago_nequi"
+                                                value={form.pago_nequi}
+                                                onChange={handleChange}
+                                                placeholder="0"
+                                                required
+                                            />
+                                            <small className="help-text">
+                                                La suma debe igualar el total de la compra ({formatCurrency(calcularTotal())}).
+                                            </small>
+                                        </>
+                                    )}
+                                    <small className="help-text">
+                                        La compra se descuenta del saldo Efectivo/Nequi; no la registres también como Gasto.
                                     </small>
                                 </div>
 

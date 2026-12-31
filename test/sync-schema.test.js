@@ -1,6 +1,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { buildInsert, normalizeSchema } = require('../scripts/sync-to-supabase');
+const { TABLES, buildInsert, normalizeSchema } = require('../scripts/sync-to-supabase');
+
+test('el espejo incluye saldos_medios_pago para conservar los saldos iniciales', () => {
+    assert.ok(TABLES.includes('saldos_medios_pago'));
+});
 
 test('el INSERT del espejo apunta al esquema destino indicado', () => {
     const { sql, params } = buildInsert(

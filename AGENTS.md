@@ -209,7 +209,9 @@ No hay ORM. Todo es SQL parametrizado (`$1, $2...`) con `pg`.
 `id`, `producto_id`, `cantidad_entrada` (INTEGER; **negativa** en traslados),
 `fecha_entrada`, `costo_unidad_entrada`, `costo_anterior`, `costo_nuevo`,
 `proveedor`, `numero_factura`, `observaciones`, `usuario_id`,
-`anulado`, `motivo_anulacion`, `fecha_anulacion`.
+`anulado`, `motivo_anulacion`, `fecha_anulacion`,
+`medio_pago` (`Efectivo` | `Nequi` | `Mixto`, NULL en históricos),
+`monto_efectivo`, `monto_nequi`.
 No se usa `fecha_vencimiento` aquí (hay esquemas antiguos sin esa columna).
 
 **`ventas`**
@@ -296,6 +298,20 @@ try {
 - El stock siempre se maneja en **sobres/unidades**. `Solo Sobre` descuenta y repone **1 unidad por sobre**. `Solo Caja` descuenta y repone **`cantidad_solo_caja` sobres por caja** y su costo de venta es `costo_unidad * cantidad_solo_caja`.
 - `validarDesglosePago` exige que efectivo + transferencia coincidan al centavo con el total.
 - Al anular, se repone stock y se registra motivo/usuario/fecha.
+
+### Cuadre de caja y saldos Efectivo / Nequi
+
+Regla de negocio para no tener que borrar gastos al final del día ni duplicar el costo de la mercancía:
+
+- **Compras de mercancía → solo `Entradas de Stock`**, con medio de pago (`Efectivo`, `Nequi` o `Mixto`) guardado en `entradas_stock`. Nunca se registran también como Gasto: el costo ya se refleja en `gananciaBruta` al venderse y, si se repitiera en `Gastos`, se descontaría dos veces de `gananciaNeta`.
+- **Gastos → solo egresos operativos** (transporte, arriendo, servicios, etc.) que no reponen inventario.
+- **Saldo inicial → se fija una sola vez** (apertura o corte real), no se reescribe cada noche con «lo que quedó en caja». `PUT /api/gastos/saldos` sigue exigiendo `requireAdmin` + la clave de administrador.
+- `obtenerSaldos()` (`routes/gastos.js`) calcula por medio:
+
+  `saldo_actual = saldo_inicial + total_ventas − total_compras − total_gastos`
+
+  Las ventas usan `monto_efectivo` / `monto_transferencia`; las compras usan `monto_efectivo` / `monto_nequi` de `entradas_stock` (excluyendo traslados y anulados, con `NULL` en históricos para no alterar saldos ya cuadrados); los gastos usan su desglose. Si la migración de medio de pago en entradas aún no está aplicada, se omiten las compras en la fórmula sin fallar.
+- `scripts/sync-to-supabase.js` incluye `saldos_medios_pago` en el espejo para que los saldos iniciales no se pierdan en Supabase.
 
 ### Traslados (sin cambiar el esquema)
 

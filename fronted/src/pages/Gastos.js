@@ -232,7 +232,9 @@ const Gastos = () => {
                             <div key={medio} className={`saldo-card ${medio === 'Nequi' ? 'nequi' : 'efectivo'}`}>
                                 <div className="saldo-medio">{medio}</div>
                                 <div className="saldo-actual">{formatMoney(s.saldo_actual)}</div>
-                                <div className="saldo-detalle">Inicial: {formatMoney(s.saldo_inicial)} · Gastos: {formatMoney(s.total_gastos)}</div>
+                                <div className="saldo-detalle">
+                                    Inicial: {formatMoney(s.saldo_inicial)} · Ventas: {formatMoney(s.total_ventas)} · Compras: {formatMoney(s.total_compras)} · Gastos: {formatMoney(s.total_gastos)}
+                                </div>
                             </div>
                         );
                     })}

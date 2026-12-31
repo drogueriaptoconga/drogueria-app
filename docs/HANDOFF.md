@@ -1490,3 +1490,24 @@ Un producto aparece en faltantes (boton Stock Bajo) si esta **gestionado** y est
 - **Validacion end-to-end:** con `package-lock.json` modificado a proposito, el bat restauro el lockfile, continuo, reviso migraciones (4 `SKIP`), ejecuto tests puros y termino con `Auto-deploy completado` sin reiniciar backend. Sin tocar datos reales ni Supabase.
 - **Boton de migraciones:** hay un solo `APLICAR-MIGRACIONES.bat` en el escritorio, generado/actualizado automaticamente por `auto-deploy.js` como respaldo manual; el bat de actualizar ya aplica migraciones en cada ejecucion. Se deja por compatibilidad (si se borra, el proximo auto-deploy lo recrea).
 - **Commit local:** `5d72557` (ahead 1, pendiente de `git push` desde un PC con sesion de GitHub).
+
+### 2026-12-31 - Normalización completa del cuadre de caja (código listo, sin aplicar migración ni reiniciar backend)
+
+- **Pedido del usuario:** dejar el cuadre normalizado para no borrar gastos al final del día, sin afectar la venta en curso. Alcance elegido: **Normalización completa (Recomendado)**.
+- **Regla definida:** compras de mercancía solo en `Entradas de Stock` con medio de pago (nunca también como Gasto, para no descontar el costo dos veces en Reportes); `Gastos` solo egresos operativos; `saldo_inicial` se fija una sola vez y no se reescribe cada noche. Fórmula: `saldo_actual = saldo_inicial + ventas − compras − gastos` por medio (Efectivo / Nequi).
+- **Diagnóstico en solo lectura previo:** en Supabase `puerto_millo.gastos` quedaron 5 gastos del 30-dic por `$1.336.600` (compras registradas también como gasto); en local `drogueria_app` hay `0` gastos y saldos iniciales Efectivo `772700.00` / Nequi `251800.00` fijados `2026-12-31T03:43:39.103Z`; última sync 30-dic 21:00 y `sync-to-supabase.js` no copiaba `saldos_medios_pago`. No se modificaron datos reales.
+- **Archivos nuevos:**
+  - `migrations/20261231_entradas_medio_pago.sql` (sin BOM): agrega `medio_pago`, `monto_efectivo`, `monto_nequi` a `entradas_stock` (NULL en históricos) y constraint `entradas_stock_medio_pago_check`.
+  - `utils/entradasPago.js`: `normalizarPagoEntrada` (default `Efectivo`; `Mixto` exige ambas partes > 0 y suma exacta) y `entradasTieneMedioPago` (cache 10 s, sin tocar esquema desde código).
+  - `test/entradasPago.test.js`: 5 pruebas del pago de compras.
+- **Archivos modificados:**
+  - `routes/entradas.js`: valida pago de la compra e inserta columnas nuevas solo si la migración está aplicada, manteniendo la sincronización de secuencia y `FOR UPDATE`.
+  - `routes/gastos.js`: `obtenerSaldos()` usa la fórmula completa y devuelve `total_ventas` / `total_compras` (exportada para tests); fallback sin compras si faltan columnas.
+  - `fronted/src/pages/EntradasStock.js` + `EntradasStock.css`: selector Efectivo / Nequi / Mixto con desglose y aviso de no duplicar como Gasto.
+  - `fronted/src/pages/Gastos.js`: detalle de tarjeta `Inicial · Ventas · Compras · Gastos`.
+  - `scripts/sync-to-supabase.js`: incluye `saldos_medios_pago` en `TABLES` y en el `TRUNCATE`, y exporta `TABLES`.
+  - `test/gastos.test.js` (+1) y `test/sync-schema.test.js` (+1).
+  - `AGENTS.md`: columnas de `entradas_stock` y nueva sección «Cuadre de caja y saldos Efectivo / Nequi».
+- **Verificación:** `node --check` OK en los archivos backend tocados; `node --test "test/*.test.js"` **76/76 OK**; frontend `npm test -- --watchAll=false` **7 suites / 39 pruebas OK**; `fronted` `CI=false npm run build` OK. No se aplicó la migración ni se reinició el backend por la venta en curso.
+- **Sin probar aún:** migración en local y Supabase, reinicio del backend, UI recargada (`Ctrl+F5`), prueba transaccional con `ROLLBACK` de compra Efectivo/Nequi/Mixta y `gananciaNeta` sin doble descuento, y sync nocturna copiando `saldos_medios_pago`.
+- **Riesgo / siguiente paso:** cuando termine la venta en curso, ejecutar `node scripts/migrate.js local` y `node scripts/migrate.js supabase` (esperar `OK 20261231_entradas_medio_pago.sql`), reiniciar backend, `Ctrl+F5`, verificar versión y hacer la prueba transaccional con `ROLLBACK`. Integrar `origin/main` (`e3bbdd8`) y subir los commits locales: el `git push` desde este PC requiere iniciar sesión en GitHub (se cerró la sesión de Estiben Capdevilla). `origin/main` está `ahead 1, behind 1` antes de este commit.
