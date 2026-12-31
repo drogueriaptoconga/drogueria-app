@@ -1,7 +1,7 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const db = require('../db');
-const { authenticate, createSession, revokeSession } = require('../middleware/authentication');
+const { authenticate, createSession, revokeSession, revokeUserSessions } = require('../middleware/authentication');
 const { hashPassword, verifyPassword } = require('../utils/passwords');
 
 const router = express.Router();
@@ -82,7 +82,8 @@ router.post('/change-password', authenticate, async (req, res) => {
             'UPDATE usuarios SET contrasena_hash = $1, debe_cambiar_contrasena = FALSE WHERE id = $2',
             [hashPassword(newPassword), req.user.id]
         );
-        res.json({ message: 'Contraseña actualizada.' });
+        revokeUserSessions(req.user.id);
+        res.json({ message: 'Contraseña actualizada. Inicia sesión nuevamente.' });
     } catch (error) {
         console.error('Error al cambiar contraseña:', error.message);
         res.status(500).json({ error: 'No se pudo actualizar la contraseña.' });

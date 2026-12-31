@@ -14,6 +14,14 @@ function revokeSession(token) {
     sessions.delete(token);
 }
 
+function revokeUserSessions(userId, { exceptToken = null } = {}) {
+    for (const [token, session] of sessions.entries()) {
+        if (session.userId === userId && token !== exceptToken) {
+            sessions.delete(token);
+        }
+    }
+}
+
 async function authenticate(req, res, next) {
     const authorization = req.get('authorization') || '';
     const match = authorization.match(/^Bearer ([a-f0-9]{64})$/i);
@@ -53,4 +61,4 @@ async function authenticate(req, res, next) {
     }
 }
 
-module.exports = { authenticate, createSession, revokeSession };
+module.exports = { authenticate, createSession, revokeSession, revokeUserSessions };

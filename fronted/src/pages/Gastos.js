@@ -31,6 +31,7 @@ const Gastos = () => {
     const [claveAdmin, setClaveAdmin] = useState('');
     const [guardandoSaldos, setGuardandoSaldos] = useState(false);
     const [editandoSaldos, setEditandoSaldos] = useState(false);
+    const [saldosFeedback, setSaldosFeedback] = useState(null);
 
     const currentUser = getCurrentUser();
     const role = (currentUser.role || '').toLowerCase();
@@ -238,6 +239,7 @@ const Gastos = () => {
         });
         setClaveAdmin('');
         setEditandoSaldos(false);
+        setSaldosFeedback(null);
     };
 
     const totalSaldos = MEDIOS.reduce((total, medio) => {
@@ -269,16 +271,21 @@ const Gastos = () => {
             }
         }
         setGuardandoSaldos(true);
+        setSaldosFeedback(null);
         try {
             await axios.put(`${API_BASE}/api/gastos/saldos`, payload, { headers: getAuthHeaders() });
             setClaveAdmin('');
             setEditandoSaldos(false);
-            alert('Saldos guardados.');
+            setSaldosFeedback({ tipo: 'exito', texto: 'Cambio exitoso: saldos iniciales guardados.' });
             fetchSaldos();
         } catch (error) {
             console.error('Error al guardar saldos:', error);
-            if (error?.response?.status === 403) setClaveAdmin('');
-            alert(error?.response?.data?.error || 'No se pudieron guardar los saldos.');
+            if (error?.response?.status === 403) {
+                setClaveAdmin('');
+                setSaldosFeedback({ tipo: 'error', texto: 'Contraseña errada. Verifica tu clave de administrador e intenta de nuevo.' });
+            } else {
+                setSaldosFeedback({ tipo: 'error', texto: error?.response?.data?.error || 'No se pudieron guardar los saldos.' });
+            }
         } finally {
             setGuardandoSaldos(false);
         }
@@ -309,6 +316,14 @@ const Gastos = () => {
                         <div className="saldo-detalle">Efectivo + Nequi</div>
                     </div>
                 </div>
+                {saldosFeedback && (
+                    <p
+                        className={`saldos-feedback ${saldosFeedback.tipo}`}
+                        role={saldosFeedback.tipo === 'error' ? 'alert' : 'status'}
+                    >
+                        {saldosFeedback.texto}
+                    </p>
+                )}
                 {esAdmin ? (
                     editandoSaldos ? (
                         <form className="saldos-form" onSubmit={handleGuardarSaldos}>
@@ -372,7 +387,7 @@ const Gastos = () => {
                             <button
                                 type="button"
                                 className="btn-editar-saldos"
-                                onClick={() => setEditandoSaldos(true)}
+                                onClick={() => { setSaldosFeedback(null); setEditandoSaldos(true); }}
                             >
                                 Cambiar saldos iniciales
                             </button>

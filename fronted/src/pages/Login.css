@@ -347,6 +347,27 @@ main.login-shell {
     line-height: 1.6;
 }
 
+.login-card__notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    margin-top: 20px;
+    padding: 12px 14px;
+    border: 1px solid #b9e1cf;
+    border-radius: 12px;
+    background: #eefaf3;
+    color: #0f5f45;
+    font-size: 0.9rem;
+    line-height: 1.45;
+}
+
+.login-card__notice svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+}
+
 .login-card__form {
     display: grid;
     gap: 18px;

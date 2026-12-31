@@ -106,6 +106,26 @@ describe('Gastos - bloqueo de saldos iniciales', () => {
 
     const totalActualizado = (200000).toLocaleString('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).replace(/\u00a0/g, ' ');
     await waitFor(() => expect(screen.getByTestId('saldo-total').textContent.replace(/\u00a0/g, ' ')).toContain(totalActualizado));
+    expect(screen.getByRole('status')).toHaveTextContent('Cambio exitoso: saldos iniciales guardados.');
+  });
+
+  it('muestra Contraseña errada cuando la clave de administrador es incorrecta', async () => {
+    configurarUsuario('admin');
+    mockSaldos();
+    axios.put.mockRejectedValueOnce({
+      response: { status: 403, data: { error: 'Clave incorrecta. Solo el administrador puede cambiar los saldos iniciales.' } },
+    });
+
+    render(<Gastos />);
+
+    await screen.findByLabelText('Saldo inicial Efectivo bloqueado');
+    await waitFor(() => expect(screen.getByLabelText('Saldo inicial Efectivo bloqueado')).toHaveValue(100000));
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar saldos iniciales' }));
+    fireEvent.change(screen.getByPlaceholderText('Escribe tu clave para guardar los saldos'), { target: { value: 'ClaveEquivocada' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar saldos iniciales' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Contraseña errada');
+    expect(screen.getByPlaceholderText('Escribe tu clave para guardar los saldos')).toHaveValue('');
   });
 
   it('cancelar la edicion restaura los valores guardados y vuelve a bloquear', async () => {

@@ -102,9 +102,14 @@ function AppRoutes() {
         <Routes>
           <Route path="/login" element={<Navigate to={homePath} replace />} />
           <Route path="/cambiar-contrasena" element={<AdminRoute user={currentUser}><CambiarContrasena onSaved={() => {
-            const eraObligatorio = Boolean(currentUser.debeCambiarContrasena);
-            setCurrentUser(user => ({ ...user, debeCambiarContrasena: false }));
-            if (eraObligatorio) navigate(homePath, { replace: true });
+            try {
+              window.sessionStorage.setItem('loginNotice', 'Contraseña actualizada correctamente. Inicia sesión con tu nueva contraseña.');
+            } catch (noticeError) {
+              // Si el navegador bloquea sessionStorage, igual se cierra la sesión.
+            }
+            clearAuthSession();
+            setCurrentUser(null);
+            navigate('/login', { replace: true });
           }} /></AdminRoute>} />
           <Route path="/" element={<AdminRoute user={currentUser}><Dashboard /></AdminRoute>} />
           <Route path="/productos" element={<AdminRoute user={currentUser}><Productos /></AdminRoute>} />

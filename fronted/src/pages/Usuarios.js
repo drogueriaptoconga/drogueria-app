@@ -64,7 +64,7 @@ const Usuarios = () => {
         setMessage('');
         try {
             await axios.patch(`${API_BASE}/api/usuarios/${resetUser.id}/password`, { password: resetPassword });
-            setMessage(`Contraseña restablecida para ${resetUser.nombre_usuario}.`);
+            setMessage(`Contraseña restablecida para ${resetUser.nombre_usuario}. Debe iniciar sesión de nuevo.`);
             setResetUser(null);
             setResetPassword('');
         } catch (requestError) {

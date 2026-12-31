@@ -142,7 +142,9 @@ drogueria-app/
 - Hash `scrypt` con formato `scrypt$<salt>$<hash>` (`utils/passwords.js`).
 - `debe_cambiar_contrasena = TRUE` obliga a pasar por `/cambiar-contrasena`.
 - **Solo el administrador cambia contraseñas:** `POST /api/auth/change-password` exige `req.user.role === 'admin'` (un vendedor recibe 403) y sirve para la clave propia del admin (pide la contraseña actual). Enlace «Cambiar contraseña» solo visible para admin en la barra superior y «Cambiar mi contraseña» en `/usuarios`; ruta `/cambiar-contrasena` protegida con `AdminRoute`. No requiere migración de BD.
+- **Al cambiar la contraseña se cierra la sesión:** el frontend limpia `localStorage` y vuelve al login con el aviso «Contraseña actualizada correctamente. Inicia sesión con tu nueva contraseña.» (vía `sessionStorage`). En backend, `revokeUserSessions(userId)` (`middleware/authentication.js`) invalida todas las sesiones del usuario al cambiar su clave o al restablecérsela un admin.
 - **Restablecer clave de vendedores (admin):** en `/usuarios`, botón «Restablecer clave» por cada vendedor; usa `PATCH /api/usuarios/:id/password` y guarda la clave definitiva con `debe_cambiar_contrasena = FALSE` (el vendedor no cambia su clave ni es obligado a hacerlo). Crear vendedor también inserta con `debe_cambiar_contrasena = FALSE`. No requiere migración de BD.
+- **Gastos (clave para saldos iniciales):** al guardar muestra aviso en pantalla: éxito «Cambio exitoso: saldos iniciales guardados.» o error 403 «Contraseña errada. Verifica tu clave de administrador e intenta de nuevo.» (sin alerta del navegador).
 
 ---
 

@@ -1,6 +1,7 @@
 const express = require('express');
 const db = require('../db');
 const { requireAdmin } = require('../middleware/roles');
+const { revokeUserSessions } = require('../middleware/authentication');
 const { hashPassword } = require('../utils/passwords');
 
 const router = express.Router();
@@ -126,7 +127,8 @@ router.patch('/:id/password', async (req, res) => {
         if (!result.rows.length) {
             return res.status(404).json({ error: 'Vendedor no encontrado.' });
         }
-        res.json({ message: `Contraseña restablecida para ${result.rows[0].nombre_usuario}.` });
+        revokeUserSessions(userId);
+        res.json({ message: `Contraseña restablecida para ${result.rows[0].nombre_usuario}. Debe iniciar sesión con la nueva clave.` });
     } catch (error) {
         console.error('Error al restablecer contraseña:', error.message);
         res.status(500).json({ error: 'No se pudo restablecer la contraseña.' });

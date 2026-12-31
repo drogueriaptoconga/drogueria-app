@@ -1,5 +1,5 @@
 import API_BASE from '../api';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { saveAuthSession } from '../auth';
 import './Login.css';
@@ -65,8 +65,21 @@ const Login = ({ onLogin }) => {
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
+    const [notice, setNotice] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
+
+    useEffect(() => {
+        try {
+            const savedNotice = window.sessionStorage.getItem('loginNotice');
+            if (savedNotice) {
+                setNotice(savedNotice);
+                window.sessionStorage.removeItem('loginNotice');
+            }
+        } catch (noticeError) {
+            // Sin sessionStorage simplemente no se muestra el aviso.
+        }
+    }, []);
 
     const handleSubmit = async (event) => {
         event.preventDefault();
@@ -138,6 +151,13 @@ const Login = ({ onLogin }) => {
                             Ingresa tus credenciales para acceder al sistema.
                         </p>
                     </header>
+
+                    {notice && (
+                        <div className="login-card__notice" role="status">
+                            <CheckIcon />
+                            <span>{notice}</span>
+                        </div>
+                    )}
 
                     <form className="login-card__form" onSubmit={handleSubmit}>
                         <div className="login-field">
