@@ -138,9 +138,11 @@ const Navbar = ({ currentUser, onLogout }) => {
                         <Link to="/usuarios">Usuarios</Link>
                     </li>
                 )}
-                <li>
-                    <Link to="/cambiar-contrasena">Cambiar contraseña</Link>
-                </li>
+                {isAdmin && (
+                    <li>
+                        <Link to="/cambiar-contrasena">Cambiar contraseña</Link>
+                    </li>
+                )}
                 <li className="nav-user">
                     {currentUser.username} ({isAdmin ? 'Admin' : 'Vendedor'})
                     {appVersion && <span className="nav-version"> · v{appVersion}</span>}

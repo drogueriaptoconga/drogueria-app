@@ -61,12 +61,15 @@ router.post('/logout', authenticate, (req, res) => {
 });
 
 router.post('/change-password', authenticate, async (req, res) => {
+    if (req.user.role !== 'admin') {
+        return res.status(403).json({ error: 'Solo el administrador puede cambiar contraseñas.' });
+    }
     const { currentPassword, newPassword } = req.body || {};
     if (typeof currentPassword !== 'string') {
         return res.status(400).json({ error: 'Escribe la contraseña actual.' });
     }
-    if (typeof newPassword !== 'string' || newPassword.length < 12) {
-        return res.status(400).json({ error: 'La nueva contraseña debe tener al menos 12 caracteres.' });
+    if (typeof newPassword !== 'string' || newPassword.length < 12 || newPassword.length > 128) {
+        return res.status(400).json({ error: 'La nueva contraseña debe tener entre 12 y 128 caracteres.' });
     }
 
     try {

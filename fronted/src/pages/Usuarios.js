@@ -38,7 +38,7 @@ const Usuarios = () => {
             await axios.post(`${API_BASE}/api/usuarios`, { username, password });
             setUsername('');
             setPassword('');
-            setMessage('Vendedor creado. Deberá cambiar la contraseña al iniciar sesión.');
+            setMessage('Vendedor creado.');
             await loadUsers();
         } catch (requestError) {
             setError(requestError.response?.data?.error || 'No se pudo crear el vendedor.');
@@ -64,7 +64,7 @@ const Usuarios = () => {
         setMessage('');
         try {
             await axios.patch(`${API_BASE}/api/usuarios/${resetUser.id}/password`, { password: resetPassword });
-            setMessage(`Contraseña restablecida para ${resetUser.nombre_usuario}; deberá cambiarla al iniciar sesión.`);
+            setMessage(`Contraseña restablecida para ${resetUser.nombre_usuario}.`);
             setResetUser(null);
             setResetPassword('');
         } catch (requestError) {
@@ -91,16 +91,16 @@ const Usuarios = () => {
         <section className="users-page">
             <h1>Usuarios</h1>
             <div className="users-password-bar">
-                <span>Cambia la contraseña de tu cuenta de administrador cuando lo necesites.</span>
+                <span>Solo el administrador puede cambiar contraseñas: la suya propia y la de los vendedores.</span>
                 <Link className="users-link-button" to="/cambiar-contrasena">Cambiar mi contraseña</Link>
             </div>
             <form className="users-form" onSubmit={createSeller}>
                 <h2>Crear vendedor</h2>
                 <label htmlFor="seller-username">Nombre de usuario</label>
                 <input id="seller-username" autoComplete="off" minLength="3" maxLength="40" value={username} onChange={event => setUsername(event.target.value)} required />
-                <label htmlFor="seller-password">Contraseña inicial</label>
+                <label htmlFor="seller-password">Contraseña</label>
                 <input id="seller-password" type="password" autoComplete="new-password" minLength="12" maxLength="128" value={password} onChange={event => setPassword(event.target.value)} required />
-                <p>La contraseña debe tener al menos 12 caracteres y se solicitará cambiarla en el primer ingreso.</p>
+                <p>La contraseña debe tener al menos 12 caracteres. Solo el administrador puede cambiarla.</p>
                 {error && <p className="users-error" role="alert">{error}</p>}
                 {message && <p className="users-message" role="status">{message}</p>}
                 <button type="submit" disabled={isSaving}>{isSaving ? 'Creando...' : 'Crear vendedor'}</button>

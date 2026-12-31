@@ -90,7 +90,7 @@ function AppRoutes() {
 
   const homePath = currentUser.role === 'admin' ? '/' : '/punto-de-venta';
 
-  if (currentUser.debeCambiarContrasena && location.pathname !== '/cambiar-contrasena') {
+  if (currentUser.role === 'admin' && currentUser.debeCambiarContrasena && location.pathname !== '/cambiar-contrasena') {
     return <Navigate to="/cambiar-contrasena" replace />;
   }
 
@@ -101,11 +101,11 @@ function AppRoutes() {
       <main>
         <Routes>
           <Route path="/login" element={<Navigate to={homePath} replace />} />
-          <Route path="/cambiar-contrasena" element={<CambiarContrasena onSaved={() => {
+          <Route path="/cambiar-contrasena" element={<AdminRoute user={currentUser}><CambiarContrasena onSaved={() => {
             const eraObligatorio = Boolean(currentUser.debeCambiarContrasena);
             setCurrentUser(user => ({ ...user, debeCambiarContrasena: false }));
             if (eraObligatorio) navigate(homePath, { replace: true });
-          }} />} />
+          }} /></AdminRoute>} />
           <Route path="/" element={<AdminRoute user={currentUser}><Dashboard /></AdminRoute>} />
           <Route path="/productos" element={<AdminRoute user={currentUser}><Productos /></AdminRoute>} />
           <Route path="/punto-de-venta" element={<PuntoDeVenta />} />

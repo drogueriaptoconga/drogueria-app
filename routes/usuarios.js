@@ -41,7 +41,7 @@ router.post('/', async (req, res) => {
     try {
         const result = await db.query(
             `INSERT INTO usuarios (nombre_usuario, contrasena_hash, rol, activo, debe_cambiar_contrasena)
-             VALUES ($1, $2, 'vendedor', TRUE, TRUE)
+             VALUES ($1, $2, 'vendedor', TRUE, FALSE)
              RETURNING id, nombre_usuario, rol, activo`,
             [username, hashPassword(password)]
         );
@@ -118,15 +118,15 @@ router.patch('/:id/password', async (req, res) => {
 
     try {
         const result = await db.query(
-            `UPDATE usuarios SET contrasena_hash = $1, debe_cambiar_contrasena = TRUE
+            `UPDATE usuarios SET contrasena_hash = $1, debe_cambiar_contrasena = FALSE
              WHERE id = $2 AND LOWER(rol) = 'vendedor'
-             RETURNING id`,
+             RETURNING id, nombre_usuario`,
             [hashPassword(password), userId]
         );
         if (!result.rows.length) {
             return res.status(404).json({ error: 'Vendedor no encontrado.' });
         }
-        res.json({ message: 'Contraseña restablecida; deberá cambiarla al iniciar sesión.' });
+        res.json({ message: `Contraseña restablecida para ${result.rows[0].nombre_usuario}.` });
     } catch (error) {
         console.error('Error al restablecer contraseña:', error.message);
         res.status(500).json({ error: 'No se pudo restablecer la contraseña.' });
