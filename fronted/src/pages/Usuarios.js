@@ -1,6 +1,7 @@
 import API_BASE from '../api';
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
+import { Link } from 'react-router-dom';
 import './Usuarios.css';
 
 const Usuarios = () => {
@@ -89,6 +90,10 @@ const Usuarios = () => {
     return (
         <section className="users-page">
             <h1>Usuarios</h1>
+            <div className="users-password-bar">
+                <span>Cambia la contraseña de tu cuenta de administrador cuando lo necesites.</span>
+                <Link className="users-link-button" to="/cambiar-contrasena">Cambiar mi contraseña</Link>
+            </div>
             <form className="users-form" onSubmit={createSeller}>
                 <h2>Crear vendedor</h2>
                 <label htmlFor="seller-username">Nombre de usuario</label>

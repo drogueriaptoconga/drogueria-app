@@ -141,6 +141,8 @@ drogueria-app/
 - Longitud 12–128 caracteres.
 - Hash `scrypt` con formato `scrypt$<salt>$<hash>` (`utils/passwords.js`).
 - `debe_cambiar_contrasena = TRUE` obliga a pasar por `/cambiar-contrasena`.
+- **Cambio propio (admin y vendedor):** enlace «Cambiar contraseña» en la barra superior y «Cambiar mi contraseña» en `/usuarios`; usan `POST /api/auth/change-password` (pide la contraseña actual) y muestran confirmación en pantalla. No requiere migración de BD.
+- **Restablecer clave de otros (admin):** en `/usuarios`, botón «Restablecer clave» por cada vendedor; usa `PATCH /api/usuarios/:id/password` y marca `debe_cambiar_contrasena = TRUE` para que el vendedor la cambie al entrar. No requiere migración de BD. El rol `admin` no se puede restablecer desde ese botón (su propia clave se cambia con el flujo anterior).
 
 ---
 

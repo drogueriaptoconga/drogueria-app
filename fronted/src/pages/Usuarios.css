@@ -8,6 +8,34 @@
     color: #173c31;
 }
 
+.users-password-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 0 20px;
+    padding: 14px 16px;
+    border: 1px solid #cfe1d8;
+    border-radius: 6px;
+    background: #f2f8f5;
+    color: #33463d;
+}
+
+.users-link-button {
+    display: inline-block;
+    padding: 8px 14px;
+    border-radius: 4px;
+    background: #17684d;
+    color: #fff;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.users-link-button:hover {
+    background: #0f523b;
+}
+
 .users-form {
     max-width: 520px;
     display: grid;

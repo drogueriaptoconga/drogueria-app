@@ -102,8 +102,9 @@ function AppRoutes() {
         <Routes>
           <Route path="/login" element={<Navigate to={homePath} replace />} />
           <Route path="/cambiar-contrasena" element={<CambiarContrasena onSaved={() => {
+            const eraObligatorio = Boolean(currentUser.debeCambiarContrasena);
             setCurrentUser(user => ({ ...user, debeCambiarContrasena: false }));
-            navigate(homePath, { replace: true });
+            if (eraObligatorio) navigate(homePath, { replace: true });
           }} />} />
           <Route path="/" element={<AdminRoute user={currentUser}><Dashboard /></AdminRoute>} />
           <Route path="/productos" element={<AdminRoute user={currentUser}><Productos /></AdminRoute>} />
