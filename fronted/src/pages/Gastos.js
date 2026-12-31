@@ -46,22 +46,26 @@ const Gastos = () => {
         }
     }, []);
 
+    const applySaldos = useCallback((lista) => {
+        if (!Array.isArray(lista) || lista.length === 0) return;
+        setSaldos(lista);
+        setEditSaldos((prev) => {
+            const next = { ...prev };
+            for (const s of lista) {
+                if (MEDIOS.includes(s.medio)) next[s.medio] = String(s.saldo_inicial ?? 0);
+            }
+            return next;
+        });
+    }, []);
+
     const fetchSaldos = useCallback(async () => {
         try {
             const response = await axios.get(`${API_BASE}/api/gastos/saldos`, { headers: getAuthHeaders() });
-            const lista = Array.isArray(response.data) ? response.data : [];
-            setSaldos(lista);
-            setEditSaldos((prev) => {
-                const next = { ...prev };
-                for (const s of lista) {
-                    if (MEDIOS.includes(s.medio)) next[s.medio] = String(s.saldo_inicial ?? 0);
-                }
-                return next;
-            });
+            applySaldos(Array.isArray(response.data) ? response.data : []);
         } catch (error) {
             console.error('Error al obtener saldos:', error);
         }
-    }, []);
+    }, [applySaldos]);
 
     const fetchIngresos = useCallback(async () => {
         try {
@@ -150,10 +154,12 @@ const Gastos = () => {
 
         try {
             if (editingGasto) {
-                await axios.put(`${API_BASE}/api/gastos/${editingGasto.id}`, payload, { headers: getAuthHeaders() });
+                const response = await axios.put(`${API_BASE}/api/gastos/${editingGasto.id}`, payload, { headers: getAuthHeaders() });
+                if (response?.data?.saldos) applySaldos(response.data.saldos);
                 alert('Gasto actualizado con éxito.');
             } else {
-                await axios.post(`${API_BASE}/api/gastos`, payload, { headers: getAuthHeaders() });
+                const response = await axios.post(`${API_BASE}/api/gastos`, payload, { headers: getAuthHeaders() });
+                if (response?.data?.saldos) applySaldos(response.data.saldos);
                 alert('Gasto registrado. El saldo se descontó.');
             }
             cancelEdit();
@@ -169,7 +175,8 @@ const Gastos = () => {
         const ok = window.confirm(`¿Borrar el gasto "${gasto.concepto}" por ${formatMoney(gasto.monto)} (${gasto.medio_pago || 'Efectivo'})? El saldo se devolverá.`);
         if (!ok) return;
         try {
-            await axios.delete(`${API_BASE}/api/gastos/${gasto.id}`, { headers: getAuthHeaders() });
+            const response = await axios.delete(`${API_BASE}/api/gastos/${gasto.id}`, { headers: getAuthHeaders() });
+            if (response?.data?.saldos) applySaldos(response.data.saldos);
             if (editingGasto?.id === gasto.id) cancelEdit();
             fetchGastos();
             fetchSaldos();
@@ -193,11 +200,12 @@ const Gastos = () => {
 
         setGuardandoIngreso(true);
         try {
-            await axios.post(`${API_BASE}/api/gastos/ingresos`, {
+            const response = await axios.post(`${API_BASE}/api/gastos/ingresos`, {
                 monto_efectivo: Math.round(efectivo * 100) / 100,
                 monto_nequi: Math.round(nequi * 100) / 100,
                 concepto: ingresoConcepto.trim(),
             }, { headers: getAuthHeaders() });
+            if (response?.data?.saldos) applySaldos(response.data.saldos);
             setIngresoEfectivo('');
             setIngresoNequi('');
             setIngresoConcepto('');
@@ -220,7 +228,8 @@ const Gastos = () => {
         const ok = window.confirm(`¿Borrar el ingreso (${detalle})? El saldo se descontará.`);
         if (!ok) return;
         try {
-            await axios.delete(`${API_BASE}/api/gastos/ingresos/${ingreso.id}`, { headers: getAuthHeaders() });
+            const response = await axios.delete(`${API_BASE}/api/gastos/ingresos/${ingreso.id}`, { headers: getAuthHeaders() });
+            if (response?.data?.saldos) applySaldos(response.data.saldos);
             fetchIngresos();
             fetchSaldos();
         } catch (error) {
@@ -273,7 +282,8 @@ const Gastos = () => {
         setGuardandoSaldos(true);
         setSaldosFeedback(null);
         try {
-            await axios.put(`${API_BASE}/api/gastos/saldos`, payload, { headers: getAuthHeaders() });
+            const response = await axios.put(`${API_BASE}/api/gastos/saldos`, payload, { headers: getAuthHeaders() });
+            if (response?.data?.saldos) applySaldos(response.data.saldos);
             setClaveAdmin('');
             setEditandoSaldos(false);
             setSaldosFeedback({ tipo: 'exito', texto: 'Cambio exitoso: saldos iniciales guardados.' });
@@ -305,7 +315,7 @@ const Gastos = () => {
                                 <div className="saldo-medio">{medio}</div>
                                 <div className="saldo-actual">{formatMoney(s.saldo_actual)}</div>
                                 <div className="saldo-detalle">
-                                    Inicial: {formatMoney(s.saldo_inicial)} · Ventas: {formatMoney(s.total_ventas)} · Compras: {formatMoney(s.total_compras)} · Gastos: {formatMoney(s.total_gastos)} · Ingresos: {formatMoney(s.total_ingresos)}
+                                    Inicial: {formatMoney(s.saldo_inicial)} · Gastos: {formatMoney(s.total_gastos)} · Ingresos: {formatMoney(s.total_ingresos)}
                                 </div>
                             </div>
                         );

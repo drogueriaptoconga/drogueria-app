@@ -6,8 +6,6 @@ const {
     obtenerSaldos,
     resetIngresosCajaCache,
 } = require('../routes/gastos');
-const { resetEntradasPagoCache } = require('../utils/entradasPago');
-
 test('normaliza gasto de Efectivo con su desglose completo', () => {
     assert.deepEqual(
         normalizarGasto({ concepto: ' Domicilio ', monto: 25000, medio_pago: 'Efectivo' }),
@@ -100,18 +98,15 @@ test('rechaza ingresos vacíos, negativos o no numéricos', () => {
     );
 });
 
-test('obtenerSaldos conserva la formula actual y suma los ingresos de caja', async () => {
-    resetEntradasPagoCache();
+test('obtenerSaldos calcula saldo inicial - gastos + ingresos sin ventas ni compras', async () => {
     resetIngresosCajaCache();
     const consultas = [];
     const fila = {
         medio: 'Efectivo',
         saldo_inicial: '100000.00',
-        total_ventas: '50000.00',
-        total_compras: '30000.00',
         total_gastos: '10000.00',
         total_ingresos: '7000.00',
-        saldo_actual: '117000.00',
+        saldo_actual: '97000.00',
     };
     const clienteFalso = {
         query: async (sql) => {
@@ -124,15 +119,14 @@ test('obtenerSaldos conserva la formula actual y suma los ingresos de caja', asy
     const saldos = await obtenerSaldos(clienteFalso);
     assert.deepEqual(saldos, [fila]);
     const sqlPrincipal = consultas[consultas.length - 1];
-    assert.match(sqlPrincipal, /\+ COALESCE\(v\.total_ventas, 0\)/);
-    assert.match(sqlPrincipal, /- COALESCE\(c\.total_compras, 0\)/);
     assert.match(sqlPrincipal, /- COALESCE\(g\.total_gastos, 0\)/);
     assert.match(sqlPrincipal, /\+ COALESCE\(i\.total_ingresos, 0\)/);
-    assert.match(sqlPrincipal, /observaciones NOT ILIKE 'TRASLADO%'/);
+    assert.doesNotMatch(sqlPrincipal, /total_ventas/);
+    assert.doesNotMatch(sqlPrincipal, /total_compras/);
+    assert.doesNotMatch(sqlPrincipal, /FROM ventas/);
 });
 
 test('obtenerSaldos funciona si la tabla ingresos_caja aun no existe', async () => {
-    resetEntradasPagoCache();
     resetIngresosCajaCache();
     const consultas = [];
     const clienteFalso = {
@@ -147,5 +141,7 @@ test('obtenerSaldos funciona si la tabla ingresos_caja aun no existe', async () 
     assert.equal(saldos.length, 1);
     const sqlPrincipal = consultas[consultas.length - 1];
     assert.doesNotMatch(sqlPrincipal, /ingresos_caja/);
-    assert.match(sqlPrincipal, /\+ COALESCE\(v\.total_ventas, 0\)/);
+    assert.match(sqlPrincipal, /- COALESCE\(g\.total_gastos, 0\)/);
+    assert.match(sqlPrincipal, /COALESCE\(s\.saldo_inicial, 0\)/);
+    assert.doesNotMatch(sqlPrincipal, /total_ventas|total_compras/);
 });

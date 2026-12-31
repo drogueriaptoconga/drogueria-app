@@ -318,9 +318,9 @@ Regla de negocio para no tener que borrar gastos al final del día ni duplicar e
 - **Saldo inicial → se fija una sola vez** (apertura o corte real), no se reescribe cada noche con «lo que quedó en caja». `PUT /api/gastos/saldos` sigue exigiendo `requireAdmin` + la clave de administrador.
 - `obtenerSaldos()` (`routes/gastos.js`) calcula por medio:
 
-  `saldo_actual = saldo_inicial + total_ventas − total_compras − total_gastos + total_ingresos`
+  `saldo_actual = saldo_inicial − total_gastos_de_hoy + total_ingresos_de_hoy`
 
-  Las ventas usan `monto_efectivo` / `monto_transferencia`; las compras usan `monto_efectivo` / `monto_nequi` de `entradas_stock` (excluyendo traslados y anulados, con `NULL` en históricos para no alterar saldos ya cuadrados); los gastos usan su desglose; `total_ingresos` suma `ingresos_caja` (casillas Efectivo/Nequi del módulo de Gastos, sin importar el origen del dinero y con Historial de ingresos). Si la migración de medio de pago en entradas o la de `ingresos_caja` aún no está aplicada, se omiten esos términos en la fórmula sin fallar. **No se modifica la fórmula anterior**: los ingresos manuales son un término aditivo nuevo.
+  **Es una caja diaria e independiente de ventas** (decisión de Arnold, 31-dic-2026): las ventas y las compras no participan en este saldo (las ventas se ven en Dashboard/Reportes/Historial y las compras quedan en Entradas de Stock para reportes); solo cuentan los gastos de HOY y los ingresos de HOY según la fecha de negocio `America/Bogota`. El `saldo_inicial` es un valor manual que el administrador escribe con “Cambiar saldos iniciales” (no se acumula de días anteriores). La tarjeta de Gastos muestra/usa Inicial, Gastos e Ingresos. Los gastos usan su desglose por medio; `total_ingresos_de_hoy` suma `ingresos_caja` del día (casillas Efectivo/Nequi del módulo de Gastos, con Historial de ingresos). Si la migración de `ingresos_caja` aún no está aplicada, se omite ese término sin fallar.
 - `scripts/sync-to-supabase.js` incluye `saldos_medios_pago` e `ingresos_caja` en el espejo para que los saldos iniciales y el historial de ingresos no se pierdan en Supabase.
 
 ### Traslados (sin cambiar el esquema)

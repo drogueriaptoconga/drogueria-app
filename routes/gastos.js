@@ -5,7 +5,6 @@ const router = express.Router();
 const db = require('../db');
 const { requireAdmin, requireSellerOrAdmin } = require('../middleware/roles');
 const { verifyPassword } = require('../utils/passwords');
-const { entradasTieneMedioPago } = require('../utils/entradasPago');
 
 const MEDIOS_VALIDOS = ['Efectivo', 'Nequi'];
 
@@ -128,43 +127,25 @@ function normalizarGasto(body) {
 }
 
 async function obtenerSaldos(client = db) {
-    const conMedioPago = await entradasTieneMedioPago(client);
     const conIngresosCaja = await ingresosCajaExiste(client);
     const ingresosJoin = conIngresosCaja
         ? `LEFT JOIN (
               SELECT 'Efectivo' AS medio, SUM(COALESCE(monto_efectivo, 0))::numeric(12,2) AS total_ingresos
               FROM ingresos_caja
+              WHERE fecha_ingreso = (NOW() AT TIME ZONE 'America/Bogota')::date
               UNION ALL
               SELECT 'Nequi' AS medio, SUM(COALESCE(monto_nequi, 0))::numeric(12,2) AS total_ingresos
               FROM ingresos_caja
+              WHERE fecha_ingreso = (NOW() AT TIME ZONE 'America/Bogota')::date
             ) i ON i.medio = s.medio`
-        : '';
-    const comprasJoin = conMedioPago
-        ? `LEFT JOIN (
-             SELECT 'Efectivo' AS medio, SUM(COALESCE(monto_efectivo, 0))::numeric(12,2) AS total_compras
-             FROM entradas_stock
-             WHERE COALESCE(anulado, false) = false
-               AND cantidad_entrada > 0
-               AND (observaciones IS NULL OR observaciones NOT ILIKE 'TRASLADO%')
-             UNION ALL
-             SELECT 'Nequi' AS medio, SUM(COALESCE(monto_nequi, 0))::numeric(12,2) AS total_compras
-             FROM entradas_stock
-             WHERE COALESCE(anulado, false) = false
-               AND cantidad_entrada > 0
-               AND (observaciones IS NULL OR observaciones NOT ILIKE 'TRASLADO%')
-           ) c ON c.medio = s.medio`
         : '';
 
     const { rows } = await client.query(
         `SELECT s.medio,
                 COALESCE(s.saldo_inicial, 0)::numeric(12,2) AS saldo_inicial,
-                COALESCE(v.total_ventas, 0)::numeric(12,2) AS total_ventas,
-                ${conMedioPago ? 'COALESCE(c.total_compras, 0)' : '0'}::numeric(12,2) AS total_compras,
                 COALESCE(g.total_gastos, 0)::numeric(12,2) AS total_gastos,
                 ${conIngresosCaja ? 'COALESCE(i.total_ingresos, 0)' : '0'}::numeric(12,2) AS total_ingresos,
                 (COALESCE(s.saldo_inicial, 0)
-                 + COALESCE(v.total_ventas, 0)
-                 - ${conMedioPago ? 'COALESCE(c.total_compras, 0)' : '0'}
                  - COALESCE(g.total_gastos, 0)
                  + ${conIngresosCaja ? 'COALESCE(i.total_ingresos, 0)' : '0'})::numeric(12,2) AS saldo_actual,
                 s.actualizado_en
@@ -175,25 +156,15 @@ async function obtenerSaldos(client = db) {
                 SELECT 'Efectivo' AS medio,
                        COALESCE(monto_efectivo, CASE WHEN medio_pago = 'Efectivo' THEN monto ELSE 0 END) AS total
                 FROM gastos
+                WHERE (fecha_gasto AT TIME ZONE 'America/Bogota')::date = (NOW() AT TIME ZONE 'America/Bogota')::date
                 UNION ALL
                 SELECT 'Nequi' AS medio,
                        COALESCE(monto_nequi, CASE WHEN medio_pago = 'Nequi' THEN monto ELSE 0 END) AS total
                 FROM gastos
+                WHERE (fecha_gasto AT TIME ZONE 'America/Bogota')::date = (NOW() AT TIME ZONE 'America/Bogota')::date
             ) gastos_por_medio
             GROUP BY medio
          ) g ON g.medio = s.medio
-         LEFT JOIN (
-            SELECT 'Efectivo' AS medio,
-                   SUM(COALESCE(monto_efectivo, CASE WHEN metodo_pago = 'Efectivo' THEN monto_total ELSE 0 END))::numeric(12,2) AS total_ventas
-            FROM ventas
-            WHERE COALESCE(anulado, false) = false
-            UNION ALL
-            SELECT 'Nequi' AS medio,
-                   SUM(COALESCE(monto_transferencia, CASE WHEN metodo_pago = 'Transferencia' THEN monto_total ELSE 0 END))::numeric(12,2) AS total_ventas
-            FROM ventas
-            WHERE COALESCE(anulado, false) = false
-         ) v ON v.medio = s.medio
-         ${comprasJoin}
          ${ingresosJoin}
          ORDER BY CASE WHEN s.medio = 'Efectivo' THEN 0 ELSE 1 END, s.medio`
     );

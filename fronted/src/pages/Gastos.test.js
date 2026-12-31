@@ -198,6 +198,37 @@ describe('Gastos - bloqueo de saldos iniciales', () => {
     });
   });
 
+  it('actualiza las tarjetas de saldo después de registrar un ingreso', async () => {
+    configurarUsuario('vendedor');
+    let saldosActuales = SALDOS_INICIALES.map((s) => ({ ...s }));
+    axios.get.mockImplementation((url) => {
+      if (url.endsWith('/api/gastos/saldos')) return Promise.resolve({ data: saldosActuales.map((s) => ({ ...s })) });
+      return Promise.resolve({ data: [] });
+    });
+    axios.post = jest.fn().mockImplementation(async (url, payload) => {
+      if (url.endsWith('/api/gastos/ingresos')) {
+        saldosActuales = saldosActuales.map((s) => (
+          s.medio === 'Efectivo'
+            ? { ...s, total_ingresos: payload.monto_efectivo, saldo_actual: s.saldo_actual + payload.monto_efectivo }
+            : s
+        ));
+      }
+      return { data: { message: 'ok' } };
+    });
+
+    render(<Gastos />);
+    await waitFor(() => expect(screen.getByLabelText('Ingreso en Efectivo')).toBeInTheDocument());
+    await waitFor(() => expect(document.querySelector('.saldo-card.efectivo .saldo-actual')).toHaveTextContent(/100\.000/));
+
+    fireEvent.change(screen.getByLabelText('Ingreso en Efectivo'), { target: { value: '1000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar ingreso' }));
+
+    await waitFor(() => {
+      expect(axios.post).toHaveBeenCalled();
+      expect(document.querySelector('.saldo-card.efectivo .saldo-actual')).toHaveTextContent(/101\.000/);
+    });
+  });
+
   it('muestra el historial de ingresos y permite borrarlo solo al admin', async () => {
     configurarUsuario('admin');
     mockSaldos();
