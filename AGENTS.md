@@ -172,7 +172,11 @@ Todas las rutas cuelgan de `/api`. Excepto `POST /api/auth/login`, `GET /api/tes
 | historial | `/historial/traslados_detallado` | GET | admin |
 | reportes | `/reportes/*` | GET | admin |
 | reportes | `/reportes/ventas_por_vendedor` | GET | admin |
-| gastos | `/gastos/*` | GET/POST/PUT/DELETE | admin |
+| gastos | `/gastos`, `/gastos/:id` | GET/POST/PUT/DELETE | admin y vendedor |
+| gastos | `/gastos/saldos` | GET | admin y vendedor |
+| gastos | `/gastos/saldos` | PUT | admin (con clave) |
+| gastos | `/gastos/ingresos` | GET/POST | admin y vendedor |
+| gastos | `/gastos/ingresos/:id` | DELETE | admin |
 | traslados | `/traslados` | GET/POST | admin y vendedor |
 | traslados | `/traslados/estadisticas` | GET | admin y vendedor |
 | traslados | `/traslados/:id/anular` | PATCH | admin |
@@ -224,6 +228,8 @@ No se usa `fecha_vencimiento` aquí (hay esquemas antiguos sin esa columna).
 `tipo_venta` (`Unidad` | `Sobre` | `Caja` | `Solo Sobre` | `Solo Caja`).
 
 **`gastos`**: `id`, `fecha_gasto`, `concepto`, `monto`, `medio_pago` (`Efectivo` | `Nequi` | `Mixto`), `monto_efectivo`, `monto_nequi`. En un gasto `Mixto`, `monto = monto_efectivo + monto_nequi`.
+
+**`ingresos_caja`**: `id`, `fecha_ingreso`, `monto_efectivo`, `monto_nequi`, `concepto` (opcional), `usuario_id`, `fecha_registro`. Registro manual de dinero que entra en el módulo de Gastos, sin importar su origen (ventas, capital u otro); se suma a los saldos y conserva historial. Creada en `migrations/20261231_ingresos_caja.sql` e incluida en `TABLES`/`TRUNCATE` de `scripts/sync-to-supabase.js`.
 
 **`usuarios`**: `id`, `nombre_usuario`, `contrasena_hash`, `rol`, `activo`, `debe_cambiar_contrasena`.
 
@@ -308,10 +314,10 @@ Regla de negocio para no tener que borrar gastos al final del día ni duplicar e
 - **Saldo inicial → se fija una sola vez** (apertura o corte real), no se reescribe cada noche con «lo que quedó en caja». `PUT /api/gastos/saldos` sigue exigiendo `requireAdmin` + la clave de administrador.
 - `obtenerSaldos()` (`routes/gastos.js`) calcula por medio:
 
-  `saldo_actual = saldo_inicial + total_ventas − total_compras − total_gastos`
+  `saldo_actual = saldo_inicial + total_ventas − total_compras − total_gastos + total_ingresos`
 
-  Las ventas usan `monto_efectivo` / `monto_transferencia`; las compras usan `monto_efectivo` / `monto_nequi` de `entradas_stock` (excluyendo traslados y anulados, con `NULL` en históricos para no alterar saldos ya cuadrados); los gastos usan su desglose. Si la migración de medio de pago en entradas aún no está aplicada, se omiten las compras en la fórmula sin fallar.
-- `scripts/sync-to-supabase.js` incluye `saldos_medios_pago` en el espejo para que los saldos iniciales no se pierdan en Supabase.
+  Las ventas usan `monto_efectivo` / `monto_transferencia`; las compras usan `monto_efectivo` / `monto_nequi` de `entradas_stock` (excluyendo traslados y anulados, con `NULL` en históricos para no alterar saldos ya cuadrados); los gastos usan su desglose; `total_ingresos` suma `ingresos_caja` (casillas Efectivo/Nequi del módulo de Gastos, sin importar el origen del dinero y con Historial de ingresos). Si la migración de medio de pago en entradas o la de `ingresos_caja` aún no está aplicada, se omiten esos términos en la fórmula sin fallar. **No se modifica la fórmula anterior**: los ingresos manuales son un término aditivo nuevo.
+- `scripts/sync-to-supabase.js` incluye `saldos_medios_pago` e `ingresos_caja` en el espejo para que los saldos iniciales y el historial de ingresos no se pierdan en Supabase.
 
 ### Traslados (sin cambiar el esquema)
 

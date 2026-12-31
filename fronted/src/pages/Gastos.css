@@ -168,3 +168,32 @@ table tbody tr:nth-child(even) {
     padding: 8px 12px; background-color: #dc2626; border:none; border-radius:6px; color:#fff; cursor:pointer;
 }
 .delete-button:hover { background-color:#b91c1c; }
+
+.ingresos-section { border-left: 4px solid #16a34a; }
+.ingresos-hint { margin: 0 0 14px; color: #475569; font-size: 0.95rem; }
+.ingresos-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+}
+.ingresos-grid label span,
+.ingresos-grid label { font-weight: bold; }
+.ingresos-grid input {
+    width: 100%;
+    padding: 8px;
+    margin-top: 5px;
+    border-radius: 4px;
+    border: 1px solid #ccc;
+}
+.btn-registrar-ingreso {
+    padding: 10px 18px;
+    background-color: #16a34a;
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    font-size: 1.1rem;
+    cursor: pointer;
+}
+.btn-registrar-ingreso:hover { background-color: #15803d; }
+.btn-registrar-ingreso:disabled { opacity: 0.7; cursor: default; }
+.ingresos-section h3 { margin-bottom: 0; }

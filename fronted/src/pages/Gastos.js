@@ -20,6 +20,11 @@ const Gastos = () => {
     const [montoNequi, setMontoNequi] = useState('');
     const [medioPago, setMedioPago] = useState('Efectivo');
     const [gastos, setGastos] = useState([]);
+    const [ingresos, setIngresos] = useState([]);
+    const [ingresoEfectivo, setIngresoEfectivo] = useState('');
+    const [ingresoNequi, setIngresoNequi] = useState('');
+    const [ingresoConcepto, setIngresoConcepto] = useState('');
+    const [guardandoIngreso, setGuardandoIngreso] = useState(false);
     const [saldos, setSaldos] = useState([]);
     const [editingGasto, setEditingGasto] = useState(null);
     const [editSaldos, setEditSaldos] = useState({ Efectivo: '', Nequi: '' });
@@ -57,11 +62,21 @@ const Gastos = () => {
         }
     }, []);
 
+    const fetchIngresos = useCallback(async () => {
+        try {
+            const response = await axios.get(`${API_BASE}/api/gastos/ingresos`, { headers: getAuthHeaders() });
+            setIngresos(Array.isArray(response.data) ? response.data : []);
+        } catch (error) {
+            console.error('Error al obtener los ingresos:', error);
+        }
+    }, []);
+
     useEffect(() => {
         if (role === 'asesor') return;
         fetchGastos();
+        fetchIngresos();
         fetchSaldos();
-    }, [role, fetchGastos, fetchSaldos]);
+    }, [role, fetchGastos, fetchIngresos, fetchSaldos]);
 
     if (role === 'asesor') {
         return (
@@ -163,6 +178,56 @@ const Gastos = () => {
         }
     };
 
+    const handleSubmitIngreso = async (e) => {
+        e.preventDefault();
+        const efectivo = ingresoEfectivo === '' ? 0 : parseFloat(ingresoEfectivo);
+        const nequi = ingresoNequi === '' ? 0 : parseFloat(ingresoNequi);
+        if (
+            !Number.isFinite(efectivo) || !Number.isFinite(nequi) ||
+            efectivo < 0 || nequi < 0 || (efectivo <= 0 && nequi <= 0)
+        ) {
+            alert('Escribe un monto mayor a cero en Efectivo o en Nequi.');
+            return;
+        }
+
+        setGuardandoIngreso(true);
+        try {
+            await axios.post(`${API_BASE}/api/gastos/ingresos`, {
+                monto_efectivo: Math.round(efectivo * 100) / 100,
+                monto_nequi: Math.round(nequi * 100) / 100,
+                concepto: ingresoConcepto.trim(),
+            }, { headers: getAuthHeaders() });
+            setIngresoEfectivo('');
+            setIngresoNequi('');
+            setIngresoConcepto('');
+            alert('Ingreso registrado. El saldo se sumó.');
+            fetchIngresos();
+            fetchSaldos();
+        } catch (error) {
+            console.error('Error al guardar el ingreso:', error);
+            alert(error?.response?.data?.error || 'Error al registrar el ingreso.');
+        } finally {
+            setGuardandoIngreso(false);
+        }
+    };
+
+    const handleDeleteIngreso = async (ingreso) => {
+        const detalle = [
+            ingreso.monto_efectivo > 0 ? `Efectivo ${formatMoney(ingreso.monto_efectivo)}` : '',
+            ingreso.monto_nequi > 0 ? `Nequi ${formatMoney(ingreso.monto_nequi)}` : '',
+        ].filter(Boolean).join(' · ');
+        const ok = window.confirm(`¿Borrar el ingreso (${detalle})? El saldo se descontará.`);
+        if (!ok) return;
+        try {
+            await axios.delete(`${API_BASE}/api/gastos/ingresos/${ingreso.id}`, { headers: getAuthHeaders() });
+            fetchIngresos();
+            fetchSaldos();
+        } catch (error) {
+            console.error('Error al borrar el ingreso:', error);
+            alert(error?.response?.data?.error || 'No se pudo borrar el ingreso.');
+        }
+    };
+
     const cancelarEdicionSaldos = () => {
         setEditSaldos(() => {
             const next = { Efectivo: '', Nequi: '' };
@@ -233,7 +298,7 @@ const Gastos = () => {
                                 <div className="saldo-medio">{medio}</div>
                                 <div className="saldo-actual">{formatMoney(s.saldo_actual)}</div>
                                 <div className="saldo-detalle">
-                                    Inicial: {formatMoney(s.saldo_inicial)} · Ventas: {formatMoney(s.total_ventas)} · Compras: {formatMoney(s.total_compras)} · Gastos: {formatMoney(s.total_gastos)}
+                                    Inicial: {formatMoney(s.saldo_inicial)} · Ventas: {formatMoney(s.total_ventas)} · Compras: {formatMoney(s.total_compras)} · Gastos: {formatMoney(s.total_gastos)} · Ingresos: {formatMoney(s.total_ingresos)}
                                 </div>
                             </div>
                         );
@@ -318,6 +383,91 @@ const Gastos = () => {
                         Solo el administrador puede asignar o editar los saldos iniciales. Tú puedes consultar los saldos y registrar gastos.
                     </p>
                 )}
+            </div>
+
+            <div className="form-section ingresos-section">
+                <h2>Dinero que entró (Efectivo / Nequi)</h2>
+                <p className="ingresos-hint">
+                    Registra aquí el dinero que entra, sin importar de dónde venga. Se suma a los saldos y queda guardado en el historial.
+                </p>
+                <form onSubmit={handleSubmitIngreso}>
+                    <div className="form-group ingresos-grid">
+                        <label>
+                            Efectivo que entra
+                            <input
+                                type="number"
+                                aria-label="Ingreso en Efectivo"
+                                step="0.01"
+                                min="0"
+                                placeholder="0"
+                                value={ingresoEfectivo}
+                                onChange={(e) => setIngresoEfectivo(e.target.value)}
+                            />
+                        </label>
+                        <label>
+                            Nequi que entra
+                            <input
+                                type="number"
+                                aria-label="Ingreso en Nequi"
+                                step="0.01"
+                                min="0"
+                                placeholder="0"
+                                value={ingresoNequi}
+                                onChange={(e) => setIngresoNequi(e.target.value)}
+                            />
+                        </label>
+                    </div>
+                    <div className="form-group">
+                        <label>Concepto (opcional):</label>
+                        <input
+                            type="text"
+                            aria-label="Concepto del ingreso"
+                            placeholder="Ej.: Conteo del día"
+                            value={ingresoConcepto}
+                            onChange={(e) => setIngresoConcepto(e.target.value)}
+                        />
+                    </div>
+                    <div className="form-buttons">
+                        <button type="submit" className="btn-registrar-ingreso" disabled={guardandoIngreso}>
+                            {guardandoIngreso ? 'Guardando...' : 'Registrar ingreso'}
+                        </button>
+                    </div>
+                </form>
+
+                <h3>Historial de ingresos</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Efectivo</th>
+                            <th>Nequi</th>
+                            <th>Concepto</th>
+                            <th>Fecha</th>
+                            <th>Registrado por</th>
+                            {esAdmin && <th>Acciones</th>}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {ingresos.map((ingreso) => (
+                            <tr key={ingreso.id}>
+                                <td>{formatMoney(ingreso.monto_efectivo)}</td>
+                                <td>{formatMoney(ingreso.monto_nequi)}</td>
+                                <td>{ingreso.concepto || '—'}</td>
+                                <td>{new Date(ingreso.fecha_ingreso).toLocaleDateString('es-CO')}</td>
+                                <td>{ingreso.nombre_usuario || '—'}</td>
+                                {esAdmin && (
+                                    <td className="acciones-gasto">
+                                        <button className="delete-button" onClick={() => handleDeleteIngreso(ingreso)}>Borrar</button>
+                                    </td>
+                                )}
+                            </tr>
+                        ))}
+                        {ingresos.length === 0 && (
+                            <tr>
+                                <td colSpan={esAdmin ? 6 : 5} style={{ textAlign: 'center', color: '#666' }}>No hay ingresos registrados.</td>
+                            </tr>
+                        )}
+                    </tbody>
+                </table>
             </div>
 
             <div className="form-section">

@@ -6,6 +6,10 @@ test('el espejo incluye saldos_medios_pago para conservar los saldos iniciales',
     assert.ok(TABLES.includes('saldos_medios_pago'));
 });
 
+test('el espejo incluye ingresos_caja para conservar el historial de dinero que entra', () => {
+    assert.ok(TABLES.includes('ingresos_caja'));
+});
+
 test('el INSERT del espejo apunta al esquema destino indicado', () => {
     const { sql, params } = buildInsert(
         'productos',

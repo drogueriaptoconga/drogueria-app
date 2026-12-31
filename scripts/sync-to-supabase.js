@@ -16,6 +16,7 @@ const TABLES = [
     'detalle_venta',
     'entradas_stock',
     'gastos',
+    'ingresos_caja',
     'saldos_medios_pago',
 ];
 const REQUIRED_TARGET_TABLES = [...TABLES, 'sync_control'];
@@ -280,6 +281,7 @@ async function main() {
                     "${TARGET_SCHEMA}".detalle_venta,
                     "${TARGET_SCHEMA}".entradas_stock,
                     "${TARGET_SCHEMA}".gastos,
+                    "${TARGET_SCHEMA}".ingresos_caja,
                     "${TARGET_SCHEMA}".productos,
                     "${TARGET_SCHEMA}".saldos_medios_pago,
                     "${TARGET_SCHEMA}".ventas,

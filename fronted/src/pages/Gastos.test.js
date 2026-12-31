@@ -157,6 +157,47 @@ describe('Gastos - bloqueo de saldos iniciales', () => {
     });
   });
 
+  it('registra dinero que entra en Efectivo y Nequi sin exigir concepto', async () => {
+    configurarUsuario('admin');
+    mockSaldos();
+    axios.post = jest.fn().mockResolvedValue({ data: { message: 'ok' } });
+
+    render(<Gastos />);
+    await waitFor(() => expect(axios.get).toHaveBeenCalled());
+
+    fireEvent.change(screen.getByLabelText('Ingreso en Efectivo'), { target: { value: '140400' } });
+    fireEvent.change(screen.getByLabelText('Ingreso en Nequi'), { target: { value: '176500' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar ingreso' }));
+
+    await waitFor(() => {
+      expect(axios.post).toHaveBeenCalledWith(
+        expect.stringContaining('/api/gastos/ingresos'),
+        { monto_efectivo: 140400, monto_nequi: 176500, concepto: '' },
+        expect.any(Object)
+      );
+    });
+  });
+
+  it('muestra el historial de ingresos y permite borrarlo solo al admin', async () => {
+    configurarUsuario('admin');
+    mockSaldos();
+    axios.get.mockImplementation((url) => {
+      if (url.endsWith('/api/gastos/saldos')) return Promise.resolve({ data: SALDOS_INICIALES });
+      if (url.endsWith('/api/gastos/ingresos')) {
+        return Promise.resolve({
+          data: [{ id: 7, fecha_ingreso: '2026-12-31', monto_efectivo: 140400, monto_nequi: 176500, concepto: 'Conteo del dia', nombre_usuario: 'admin' }],
+        });
+      }
+      return Promise.resolve({ data: [] });
+    });
+
+    render(<Gastos />);
+
+    expect(await screen.findByText('Conteo del dia')).toBeInTheDocument();
+    expect(screen.getByText('admin')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Borrar' })).toBeInTheDocument();
+  });
+
   it('el vendedor no ve controles para editar saldos iniciales', async () => {
     configurarUsuario('vendedor');
     mockSaldos();
