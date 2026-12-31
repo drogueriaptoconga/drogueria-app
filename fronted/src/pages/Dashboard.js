@@ -24,6 +24,20 @@ const getMonthRange = (dateValue) => {
     };
 };
 
+const formatCurrency = (value) => {
+    const numero = Number(value) || 0;
+    return numero.toLocaleString('es-CO', {
+        style: 'currency',
+        currency: 'COP',
+        maximumFractionDigits: 0
+    });
+};
+
+const formatPercent = (value) => {
+    const numero = Number(value) || 0;
+    return `${numero.toLocaleString('es-CO', { maximumFractionDigits: 2 })}%`;
+};
+
 const Dashboard = () => {
     const today = new Date();
     const todayValue = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
@@ -63,9 +77,9 @@ const Dashboard = () => {
 
             const [ventasRes, gananciaRes, semanaRes, promedioRes, resumenRes] = await Promise.allSettled([
                 axios.get(`${API_BASE}/api/reportes/ventas_diarias`, { params, headers }),
-                axios.get(`${API_BASE}/api/reportes/ganancia_diaria`, { params: { fecha: selectedDate }, headers }),
-                axios.get(`${API_BASE}/api/reportes/ventas_semana`, { headers }),
-                axios.get(`${API_BASE}/api/reportes/promedio_mensual`, { headers }),
+                axios.get(`${API_BASE}/api/reportes/ganancia_diaria`, { params, headers }),
+                axios.get(`${API_BASE}/api/reportes/ventas_semana`, { params: { fecha: selectedDate }, headers }),
+                axios.get(`${API_BASE}/api/reportes/promedio_mensual`, { params: { fecha: selectedDate }, headers }),
                 axios.get(`${API_BASE}/api/reportes/resumen`, {
                     params: { startDate: mesInicio, endDate: mesFin },
                     headers
@@ -143,55 +157,55 @@ const Dashboard = () => {
             <div className="kpi-grid">
                 <div className="kpi-card">
                     <h2>Ventas del Día</h2>
-                    <p>${dashboardData.ventasDelDia}</p>
+                    <p>{formatCurrency(dashboardData.ventasDelDia)}</p>
                 </div>
                 <div className="kpi-card">
                     <h2>Ventas Efectivo</h2>
-                    <p>${dashboardData.ventasEfectivo}</p>
+                    <p>{formatCurrency(dashboardData.ventasEfectivo)}</p>
                 </div>
                 <div className="kpi-card">
                     <h2>Ventas Transferencia</h2>
-                    <p>${dashboardData.ventasTransferencia}</p>
+                    <p>{formatCurrency(dashboardData.ventasTransferencia)}</p>
                 </div>
                 <div className="kpi-card">
                     <h2>Ventas Mixtas</h2>
-                    <p>${dashboardData.ventasMixto}</p>
+                    <p>{formatCurrency(dashboardData.ventasMixto)}</p>
                 </div>
                 <div className="kpi-card">
                     <h2>Venta Total del Mes</h2>
-                    <p>${dashboardData.ventasMes}</p>
+                    <p>{formatCurrency(dashboardData.ventasMes)}</p>
                 </div>
                 <div className="kpi-card">
                     <h2>Promedio diario del mes</h2>
-                    <p>${dashboardData.promedioMensual}</p>
+                    <p>{formatCurrency(dashboardData.promedioMensual)}</p>
                 </div>
                 <div className="kpi-card">
                     <h2>Promedio por día con venta</h2>
-                    <p>${dashboardData.promedioDiaConVenta}</p>
+                    <p>{formatCurrency(dashboardData.promedioDiaConVenta)}</p>
                 </div>
                 <div className="kpi-card">
                     <h2>Porcentaje transferencia</h2>
-                    <p>{dashboardData.porcentajeTransferencia}%</p>
+                    <p>{formatPercent(dashboardData.porcentajeTransferencia)}</p>
                 </div>
                 <div className="kpi-card">
                     <h2>Gastos del Día</h2>
-                    <p style={{color: '#dc3545'}}>${dashboardData.gastosDiarios}</p>
+                    <p style={{color: '#dc3545'}}>{formatCurrency(dashboardData.gastosDiarios)}</p>
                 </div>
                 <div className="kpi-card">
                     <h2>Ganancia Neta del Día</h2>
-                    <p style={{color: '#28a745'}}>${dashboardData.gananciaNetaDiaria}</p>
+                    <p style={{color: '#28a745'}}>{formatCurrency(dashboardData.gananciaNetaDiaria)}</p>
                 </div>
                 <div className="kpi-card">
                     <h2>Ganancia Neta del Mes</h2>
-                    <p style={{color: '#28a745'}}>${dashboardData.gananciaMensual}</p>
+                    <p style={{color: '#28a745'}}>{formatCurrency(dashboardData.gananciaMensual)}</p>
                 </div>
                 <div className="kpi-card">
                     <h2>% Ganancia Neta del Mes</h2>
-                    <p style={{color: '#28a745'}}>{dashboardData.porcentajeGananciaMensual}%</p>
+                    <p style={{color: '#28a745'}}>{formatPercent(dashboardData.porcentajeGananciaMensual)}</p>
                 </div>
                 <div className="kpi-card">
                     <h2>Capital Invertido</h2>
-                    <p>${dashboardData.capitalInvertido}</p>
+                    <p>{formatCurrency(dashboardData.capitalInvertido)}</p>
                 </div>
             </div>
 

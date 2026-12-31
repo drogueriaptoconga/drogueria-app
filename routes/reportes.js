@@ -160,24 +160,35 @@ router.get('/ventas_diarias', denyIfAsesor, async (req, res) => {
 });
 
 router.get('/promedio_mensual', denyIfAsesor, async (req, res) => {
+    const fecha = req.query.fecha || null;
+    const fechaSql = fecha ? '$1::date' : BUSINESS_DATE_SQL;
+    const params = fecha ? [fecha] : [];
     const query = `
         WITH periodo AS (
             SELECT
-                DATE_TRUNC('month', NOW() AT TIME ZONE '${BUSINESS_TIMEZONE}')::date AS inicio,
+                DATE_TRUNC('month', (${fechaSql})::timestamp)::date AS inicio,
+                (DATE_TRUNC('month', (${fechaSql})::timestamp) + INTERVAL '1 month - 1 day')::date AS fin_mes,
                 ${BUSINESS_DATE_SQL} AS hoy
+        ),
+        rango AS (
+            SELECT
+                inicio,
+                LEAST(fin_mes, hoy) AS corte,
+                GREATEST(1, (LEAST(fin_mes, hoy) - inicio + 1)) AS dias_transcurridos
+            FROM periodo
         )
         SELECT
             COALESCE(SUM(v.monto_total), 0) AS ventas_mes,
-            (p.hoy - p.inicio + 1) AS dias_transcurridos,
+            p.dias_transcurridos,
             COUNT(DISTINCT CASE WHEN v.id IS NOT NULL THEN (v.fecha_venta AT TIME ZONE '${BUSINESS_TIMEZONE}')::date END) AS dias_con_ventas
-        FROM periodo p
+        FROM rango p
         LEFT JOIN ventas v
-            ON (v.fecha_venta AT TIME ZONE '${BUSINESS_TIMEZONE}')::date BETWEEN p.inicio AND p.hoy
+            ON (v.fecha_venta AT TIME ZONE '${BUSINESS_TIMEZONE}')::date BETWEEN p.inicio AND p.corte
            AND COALESCE(v.anulado, false) = false
-        GROUP BY p.inicio, p.hoy
+        GROUP BY p.inicio, p.corte, p.dias_transcurridos
     `;
     try {
-        const result = await db.query(query);
+        const result = await db.query(query, params);
         const row = result.rows[0] || {};
         const ventasMes = Number(row.ventas_mes) || 0;
         const diasTranscurridos = Number(row.dias_transcurridos) || 1;
@@ -225,8 +236,14 @@ router.get('/ganancia_potencial', denyIfAsesor, async (req, res) => {
 // Ruta para obtener la ganancia del día y los costos asociados
 router.get('/ganancia_diaria', denyIfAsesor, async (req, res) => {
     const fecha = req.query.fecha || null;
+    const metodoPago = req.query.metodo_pago;
+    const metodoFiltro = ['Efectivo', 'Transferencia', 'Mixto'].includes(metodoPago) ? metodoPago : null;
     const diaSql = fecha ? '$1::date' : BUSINESS_DATE_SQL;
     const diaParams = fecha ? [fecha] : [];
+    const methodParamIndex = diaParams.length + 1;
+    const gananciaMetodoSql = metodoFiltro ? ` AND v.metodo_pago = $${methodParamIndex}` : '';
+    const ventasMetodoSql = metodoFiltro ? ` AND metodo_pago = $${methodParamIndex}` : '';
+    const ventasParams = metodoFiltro ? [...diaParams, metodoFiltro] : diaParams;
     try {
         const gananciaQuery = `
             SELECT 
@@ -242,14 +259,14 @@ router.get('/ganancia_diaria', denyIfAsesor, async (req, res) => {
             FROM detalle_venta AS dv
             JOIN ventas AS v ON dv.venta_id = v.id
             JOIN productos AS p ON dv.producto_id = p.id
-            WHERE ${VENTA_DATE_SQL} = ${diaSql}
+            WHERE ${VENTA_DATE_SQL} = ${diaSql}${gananciaMetodoSql}
               AND COALESCE(v.anulado, false) = false
         `;
 
         const ventasQuery = `
             SELECT COALESCE(SUM(monto_total), 0) AS total_ventas_diarias
             FROM ventas
-            WHERE ${VENTA_DATE_SQL} = ${diaSql}
+            WHERE ${VENTA_DATE_SQL} = ${diaSql}${ventasMetodoSql}
               AND COALESCE(anulado, false) = false;
         `;
 
@@ -268,8 +285,8 @@ router.get('/ganancia_diaria', denyIfAsesor, async (req, res) => {
         `;
 
         const [gananciaResult, ventasResult, gastosResult, inversionResult] = await Promise.all([
-            db.query(gananciaQuery, diaParams),
-            db.query(ventasQuery, diaParams),
+            db.query(gananciaQuery, ventasParams),
+            db.query(ventasQuery, ventasParams),
             db.query(gastosQuery, diaParams),
             db.query(inversionQuery, diaParams)
         ]);
@@ -305,18 +322,22 @@ router.get('/ganancia_diaria', denyIfAsesor, async (req, res) => {
 
 // Ruta para las ventas de la semana para el gráfico
 router.get('/ventas_semana', denyIfAsesor, async (req, res) => {
+    const fecha = req.query.fecha || null;
+    const fechaFinSql = fecha ? '$1::date' : BUSINESS_DATE_SQL;
+    const params = fecha ? [fecha] : [];
     try {
         const query = `
             SELECT 
                 ${VENTA_DATE_SQL} AS dia,
                 SUM(monto_total) AS ventas_diarias
             FROM ventas
-            WHERE ${VENTA_DATE_SQL} >= ${BUSINESS_DATE_SQL} - INTERVAL '6 days'
+            WHERE ${VENTA_DATE_SQL} >= ${fechaFinSql} - INTERVAL '6 days'
+              AND ${VENTA_DATE_SQL} <= ${fechaFinSql}
               AND COALESCE(anulado, false) = false
             GROUP BY dia
             ORDER BY dia ASC;
         `;
-        const result = await db.query(query);
+        const result = await db.query(query, params);
         const ventasSemana = result.rows.map(row => ({
             dia: new Date(row.dia).toLocaleDateString('es-CO', { weekday: 'short' }),
             ventas: Math.round(parseFloat(row.ventas_diarias) || 0)
